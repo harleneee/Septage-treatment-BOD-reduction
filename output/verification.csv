@@ -1,0 +1,5 @@
+Plant,Stage,Unit,Removal fraction,Source BOD (mg/L),Simulated BOD (mg/L),Check,Abs difference (mg/L),Match
+Maynilad,Screening & grit removal,not present,0.0,,2752.0,passes through,0.0,True
+Maynilad,Primary settling / solids separation,Septage equalization (pre-aeration),0.6500726744186047,963.0,962.9999999999998,matches source,2.2737367544323206e-13,True
+Maynilad,Biological treatment,Septage SBR,0.7995846313603323,193.0,192.99999999999994,matches source,5.684341886080802e-14,True
+Maynilad,Polishing & disinfection,not present,0.0,,192.99999999999994,passes through,0.0,True

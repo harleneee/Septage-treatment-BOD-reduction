@@ -1,0 +1,3 @@
+effluent_bod_mg_l,overall_removal_pct,influent_load_kg_day,effluent_load_kg_day,limit_mg_l,meets_limit,mode,closed_form_match
+7.699999999999994,98.9,14.7,0.16169999999999987,50,True,fixed,True
+7.699999999999994,98.9,14.7,0.16169999999999987,50,True,kinetic,True

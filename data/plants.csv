@@ -1,0 +1,15 @@
+source,plant,role,type,stage,unit_name,bod_mg_l
+"ADB (2016), Table 2.8",Baliwag,calibration,measured,Influent,Raw septage,700
+"ADB (2016), Table 2.8",Baliwag,calibration,measured,Primary settling / solids separation,Trash removal & solid separation,121
+"ADB (2016), Table 2.8",Baliwag,calibration,measured,Biological treatment,Sequencing batch reactor,7.7
+"Singh et al. (2023), Table 3",Singh,calibration,measured,Influent,Influent septage,2395.6
+"Singh et al. (2023), Table 3",Singh,calibration,measured,Primary settling / solids separation,Sludge drying bed,722.5
+"Singh et al. (2023), Table 3",Singh,calibration,measured,Biological treatment,Vertical flow wetland,79.4
+"Singh et al. (2023), Table 3",Singh,calibration,measured,Polishing & disinfection,Horizontal flow wetland,41.87
+"World Bank (2006), Vol. 12, Table 4.3-1",Maynilad,verification,design,Influent,Raw septage,2752
+"World Bank (2006), Vol. 12, Table 4.3-1",Maynilad,verification,design,Primary settling / solids separation,Septage equalization (pre-aeration),963
+"World Bank (2006), Vol. 12, Table 4.3-1",Maynilad,verification,design,Biological treatment,Septage SBR,193
+"Pausta et al. (2023), Tables 1 & 4",Pausta-Salikneta,benchmark,measured,Influent,Raw septage (Salikneta),1325
+"Pausta et al. (2023), Tables 1 & 4",Pausta-Salikneta,benchmark,measured,Final effluent,Treated effluent,12
+"Pausta et al. (2023), Tables 1 & 4",Pausta-SpTP,benchmark,measured,Influent,Raw septage (SpTP),1459
+"Pausta et al. (2023), Tables 1 & 4",Pausta-SpTP,benchmark,measured,Final effluent,Treated effluent,12

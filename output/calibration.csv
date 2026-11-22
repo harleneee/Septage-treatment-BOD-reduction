@@ -1,0 +1,13 @@
+Plant,Role,Stage,Unit,Removal fraction,Removal (%) rounded
+Baliwag,calibration,Screening & grit removal,not present,0.0,0.0
+Baliwag,calibration,Primary settling / solids separation,Trash removal & solid separation,0.8271428571428572,82.7
+Baliwag,calibration,Biological treatment,Sequencing batch reactor,0.9363636363636364,93.6
+Baliwag,calibration,Polishing & disinfection,not present,0.0,0.0
+Singh,calibration,Screening & grit removal,not present,0.0,0.0
+Singh,calibration,Primary settling / solids separation,Sludge drying bed,0.6984054099181833,69.8
+Singh,calibration,Biological treatment,Vertical flow wetland,0.8901038062283737,89.0
+Singh,calibration,Polishing & disinfection,Horizontal flow wetland,0.472670025188917,47.3
+Maynilad,verification,Screening & grit removal,not present,0.0,0.0
+Maynilad,verification,Primary settling / solids separation,Septage equalization (pre-aeration),0.6500726744186047,65.0
+Maynilad,verification,Biological treatment,Septage SBR,0.7995846313603323,80.0
+Maynilad,verification,Polishing & disinfection,not present,0.0,0.0

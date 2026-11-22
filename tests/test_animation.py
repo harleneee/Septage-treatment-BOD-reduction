@@ -6,20 +6,34 @@ import pandas as pd
 import pytest
 
 from septage import animation as anim
+from septage import data
 from septage import model as m
-from septage.presets import PAPER_EXAMPLE
 
 
-@pytest.mark.parametrize("kinetic", [False, True])
-@pytest.mark.parametrize("reactor", ["cstr", "pfr"])
-def test_payload_matches_model_output(kinetic, reactor):
-    p = m.Params(reactor=reactor)
+@pytest.fixture(scope="module")
+def plants():
+    return data.load_plants()
+
+
+@pytest.fixture(scope="module")
+def settings():
+    return data.load_settings()
+
+
+CASES = [("Baliwag", False, "cstr"), ("Baliwag", True, "cstr"), ("Baliwag", True, "pfr"),
+         ("Singh", False, "cstr"), ("Singh", True, "pfr"), ("Maynilad", False, "cstr")]
+
+
+@pytest.mark.parametrize("plant, kinetic, reactor", CASES)
+def test_payload_matches_model_output(plants, settings, plant, kinetic, reactor):
+    p = data.params_for(plant, plants, settings, reactor=reactor)
     payload = anim.payload_from_params(p, kinetic)
     table = m.simulate(p, kinetic)
 
-    assert len(payload["stages"]) == len(table)
+    assert len(payload["stages"]) == len(table) == 4
     for s, row in zip(payload["stages"], table.to_dict("records")):
         assert s["name"] == row["Stage"]
+        assert s["present"] == row["Present"]
         assert s["removal_fraction"] == row["Removal fraction"]
         assert s["bod_in"] == row["BOD in (mg/L)"]
         assert s["bod_out"] == row["BOD out (mg/L)"]
@@ -35,29 +49,50 @@ def test_payload_matches_model_output(kinetic, reactor):
     assert payload["load_out"] == pytest.approx(summ["effluent_load_kg_day"])
     if kinetic:
         assert payload["kinetics"]["tau"] == p.hrt and payload["kinetics"]["reactor"] == reactor
+        assert payload["kinetics"]["tau_label"] == "24.0"
     else:
         assert payload["kinetics"] is None
 
 
-def test_three_stage_table_works():
+def test_drawings_are_the_four_fixed_stages(plants, settings):
+    for plant in ("Baliwag", "Singh", "Maynilad"):
+        payload = anim.payload_from_params(data.params_for(plant, plants, settings), False)
+        assert [s["kind"] for s in payload["stages"]] == ["screening", "settling", "biological", "polishing"]
+
+
+def test_not_present_narration(plants, settings):
+    s = anim.payload_from_params(data.params_for("Baliwag", plants, settings), False)["stages"]
+    assert "not present at this plant" in s[0]["narration"] and "700.00 mg/L" in s[0]["narration"]
+    assert "not present at this plant" in s[3]["narration"]
+    assert "(Sequencing batch reactor)" in s[2]["narration"]
+    assert "not present" not in s[1]["narration"]
+
+
+def test_kinetic_narration_only_on_stage_3(plants, settings):
+    payload = anim.payload_from_params(data.params_for("Baliwag", plants, settings), True)
+    assert ["first-order kinetics" in s["narration"] for s in payload["stages"]] == [False, False, True, False]
+    assert "τ = 24.0 h" in payload["stages"][2]["narration"]
+
+
+def test_limit_tolerance_matches_summary():
+    # 1000 -> 1000 -> 800 -> 150 -> 50.00000000000001 must count as meeting 50 mg/L everywhere
+    p = m.Params(influent_bod=1000, removal=(0, 0.2, 0.8125, 2 / 3), limit=50)
+    payload = anim.payload_from_params(p, False)
+    assert payload["passed"] is True and m.summary(p)["meets_limit"] is True
+
+
+def test_table_without_unit_columns_still_works():
     rows = []
     c = 1000.0
-    for name, r in [("Primary treatment", 0.2), ("Biological treatment", 0.8125), ("Polishing", 2 / 3)]:
+    for name, r in zip(m.STAGE_NAMES, (0.0, 0.2, 0.8125, 2 / 3)):
         rows.append({"Stage": name, "Removal fraction": r, "BOD in (mg/L)": c, "BOD out (mg/L)": c * (1 - r),
                      "BOD removed (mg/L)": c * r, "Load out (kg/day)": 0.0, "Load removed (kg/day)": 0.0})
         c *= 1 - r
     payload = anim.build_animation_payload(pd.DataFrame(rows), 1000.0, 50.0, 60.0)
-    assert [s["kind"] for s in payload["stages"]] == ["settling", "biological", "polishing"]
+    assert [s["kind"] for s in payload["stages"]] == ["screening", "settling", "biological", "polishing"]
+    assert "no removal at this stage" in payload["stages"][0]["narration"]
     assert payload["c_eff_label"] == "50.00" and payload["passed"]
     assert "__PAYLOAD__" not in anim.build_html(payload)
-
-
-def test_paper_example_reproduces_conceptual_model():
-    p = m.Params(influent_bod=PAPER_EXAMPLE["influent_bod"],
-                 removal=tuple(x / 100 for x in PAPER_EXAMPLE["removal_pct"]))
-    outs = m.simulate(p)["BOD out (mg/L)"].tolist()
-    assert outs == pytest.approx([1000, 800, 150, 50])
-    assert m.summary(p)["overall_removal_pct"] == pytest.approx(95.0)
 
 
 def test_edge_cases_zero_full_and_huge():
@@ -74,8 +109,8 @@ def test_edge_cases_zero_full_and_huge():
     assert anim.particle_count(30, 50000) == 1
 
 
-def test_html_is_self_contained():
-    html = anim.build_html(anim.payload_from_params(m.Params(), False))
+def test_html_is_self_contained(plants, settings):
+    html = anim.build_html(anim.payload_from_params(data.params_for("Baliwag", plants, settings), False))
     assert "http://" not in html.replace("http://www.w3.org/2000/svg", "")
     assert "https://" not in html and "<script src" not in html
     assert "requestAnimationFrame" in html

@@ -479,7 +479,7 @@ function makeStage(s, i) {
     co2Label.textContent = "CO₂ ↑";
     if (P.kinetics) {
       smallText(cx, 328, pfr ? "Plug flow (baffled channel)" : "CSTR (completely mixed)", slot.w - 8);
-      smallText(cx, 349, `τ = ${P.kinetics.tau_label} d, k = ${P.kinetics.k_label} d⁻¹`, slot.w - 8);
+      smallText(cx, 349, `τ = ${P.kinetics.tau_label} h, k = ${P.kinetics.k_label} d⁻¹`, slot.w - 8);
     }
     fx.microbePos = microbePos;
     fx.tick = (u, t, st) => {

@@ -1,5 +1,0 @@
-source,stage,observed (mg/L),simulated (mg/L),percent error (%)
-"Maynilad Water Services (2006), design",Primary settling,963.0,1699.3600000000001,76.46521287642784
-"Maynilad Water Services (2006), design",Biological treatment,193.0,242.76571428571418,25.785344189489216
-"Singh et al. (2023), measured",Polishing & disinfection,41.87,84.5304571428571,101.88788426763101
-"Antonio (2011), Dumaguete",Polishing & disinfection,2.0,88.21428571428568,4310.714285714284

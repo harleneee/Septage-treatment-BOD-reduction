@@ -1,12 +1,18 @@
-"""Preset input sets for the Streamlit app."""
+"""Presets offered in the Streamlit app.
 
-# Paper's 3-stage conceptual model: 1000 -> 800 -> 150 -> 50 mg/L (95 % overall).
-#   primary treatment   1000 -> 800  : 20 %
-#   biological          800  -> 150  : 81.25 %
-#   polishing           150  -> 50   : 66.67 % (exactly 2/3)
-# Mapped onto the app's 4 stages with screening at 0 % (screens/grit chambers
-# remove very little BOD in practice; primary settling is where ~20-35 % is removed).
-PAPER_EXAMPLE = {
-    "influent_bod": 1000.0,
-    "removal_pct": (0.0, 20.0, 81.25, 200.0 / 3.0),  # percent, per stage
+A preset is one plant's parameter set (C0 and eta_1..eta_4) for the same
+4-stage model; the values live in data/plants.csv. Benchmark plants (Pausta)
+are not presets: they are only used for the external benchmark.
+"""
+from . import data
+
+PLANT_NOTES = {
+    "verification": "Design (theoretical) values, septage plant only, used for code verification. "
+                    "Its effluent was designed to go on to sewage treatment, so the 50 mg/L limit "
+                    "does not apply to it.",
 }
+
+
+def available_plants(plants=None) -> list:
+    plants = data.load_plants() if plants is None else plants
+    return data.plant_names(plants, roles=("calibration", "verification"))

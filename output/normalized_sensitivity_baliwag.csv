@@ -1,0 +1,5 @@
+Rank,Stage,Unit,Removal fraction,S_i,dC/d eta (mg/L per unit eta)
+1,Biological treatment,Sequencing batch reactor,0.9363636363636364,-14.714285714285722,-120.99999999999999
+2,Primary settling / solids separation,Trash removal & solid separation,0.8271428571428572,-4.78512396694215,-44.545454545454525
+3,Screening & grit removal,not present,0.0,0.0,-7.699999999999995
+4,Polishing & disinfection,not present,0.0,0.0,-7.699999999999995

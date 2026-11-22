@@ -1,0 +1,5 @@
+Stage,Unit,Present,Removal fraction,BOD in (mg/L),BOD out (mg/L),BOD removed (mg/L),Load out (kg/day),Load removed (kg/day),Cumulative removal (%)
+Screening & grit removal,not present,False,0.0,2395.6,2395.6,0.0,50.3076,0.0,0.0
+Primary settling / solids separation,Sludge drying bed,True,0.6984054099181833,2395.6,722.5,1673.1,15.1725,35.1351,69.84054099181833
+Biological treatment,Vertical flow wetland,True,0.8901038062283737,722.5,79.39999999999999,643.1,1.6673999999999998,13.5051,96.68559024878944
+Polishing & disinfection,Horizontal flow wetland,True,0.472670025188917,79.39999999999999,41.86999999999998,37.53000000000001,0.8792699999999997,0.7881300000000002,98.25221238938053

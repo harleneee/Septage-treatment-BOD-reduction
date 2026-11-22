@@ -48,7 +48,7 @@ def particle_count(c: float, c0: float) -> int:
 
 
 def stage_kind(name: str) -> str:
-    """Pick the drawing for a stage from its name (works for 3 or 4 stages)."""
+    """Pick the drawing for a stage from its name (the 4 fixed model stages)."""
     s = name.lower()
     if "screen" in s or "grit" in s:
         return "screening"
@@ -63,7 +63,7 @@ def stage_kind(name: str) -> str:
 
 STORY = {
     "screening": "bar screens catch rags and debris; grit settles in the channel",
-    "settling": "heavy solids sink and form a sludge layer that is piped to drying beds",
+    "settling": "solids settle and are separated from the liquid",
     "biological": "microorganisms break down dissolved organics",
     "polishing": "final polishing and disinfection remove the remaining organics",
     "generic": "treatment removes organic matter",
@@ -77,7 +77,9 @@ def build_animation_payload(stage_table: pd.DataFrame, c0: float, flow: float,
                             run_id: int = 0) -> dict:
     """Package model output for the animation.
 
-    stage_table: output of `model.simulate` (any number of rows/stages).
+    stage_table: output of `model.simulate` (one row per stage). Optional
+                 "Unit" and "Present" columns name the plant's own unit and
+                 mark stages the plant does not have.
     kinetics:    None for fixed-removal mode, else
                  {"reactor": "cstr"|"pfr", "tau": days, "k": 1/day}.
     run_id:      changes on every "Run simulation" click so the animation restarts.
@@ -86,24 +88,31 @@ def build_animation_payload(stage_table: pd.DataFrame, c0: float, flow: float,
     for row in stage_table.to_dict("records"):
         name = str(row["Stage"])
         kind = stage_kind(name)
+        present = bool(row.get("Present", True))
+        unit = str(row.get("Unit", "") or "")
+        title = f"{name} ({unit})" if present and unit and unit != name else name
         r = float(row["Removal fraction"])
         c_in, c_out = float(row["BOD in (mg/L)"]), float(row["BOD out (mg/L)"])
         removed = float(row["BOD removed (mg/L)"])
 
-        if c_in <= 0:
-            text = f"{name}: no BOD left to remove — water passes through at 0.00 mg/L"
+        if not present:
+            text = f"{name}: not present at this plant — water passes through at {fmt(c_in)} mg/L"
+        elif c_in <= 0:
+            text = f"{title}: no BOD left to remove — water passes through at 0.00 mg/L"
         elif r == 0:
-            text = f"{name}: no removal at this stage — water passes through at {fmt(c_in)} mg/L"
+            text = f"{title}: no removal at this stage — water passes through at {fmt(c_in)} mg/L"
         else:
-            text = (f"{name}: {STORY[kind]} — {fmt(c_in)} → {fmt(c_out)} mg/L "
+            text = (f"{title}: {STORY[kind]} — {fmt(c_in)} → {fmt(c_out)} mg/L "
                     f"(−{fmt(removed)} mg/L, {fmt_pct(r)}%)")
             if kind == "biological" and kinetics:
-                text += (f" · first-order kinetics, τ = {kinetics['tau']:.2f} d, "
+                text += (f" · first-order kinetics, τ = {kinetics['tau'] * 24:.1f} h, "
                          f"k = {kinetics['k']:.2f} d⁻¹")
 
         stages.append({
             "name": name,
             "kind": kind,
+            "unit": unit,
+            "present": present,
             "removal_fraction": r,
             "bod_in": c_in,
             "bod_out": c_out,
@@ -122,7 +131,7 @@ def build_animation_payload(stage_table: pd.DataFrame, c0: float, flow: float,
 
     c_eff = stages[-1]["bod_out"] if stages else c0
     overall = 100 * (1 - c_eff / c0) if c0 > 0 else 0.0
-    passed = c_eff <= limit  # same test as model.summary
+    passed = m.meets_limit(c_eff, limit)  # same test as model.summary
     load_in, load_out = m.load_kg_day(c0, flow), m.load_kg_day(c_eff, flow)
     sign = "≤" if passed else ">"
     verdict = f"C_eff = {fmt(c_eff)} mg/L {sign} {limit:g} mg/L (DAO 2016-08)"
@@ -130,7 +139,7 @@ def build_animation_payload(stage_table: pd.DataFrame, c0: float, flow: float,
     kin = None
     if kinetics:
         kin = {"reactor": kinetics["reactor"], "tau": float(kinetics["tau"]),
-               "k": float(kinetics["k"]), "tau_label": f"{kinetics['tau']:.2f}",
+               "k": float(kinetics["k"]), "tau_label": f"{kinetics['tau'] * 24:.1f}",
                "k_label": f"{kinetics['k']:.2f}"}
 
     return {

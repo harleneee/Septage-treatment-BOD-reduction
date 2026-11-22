@@ -1,43 +1,68 @@
 """BOD reduction model for septage treatment.
 
-Stages: screening/grit -> primary settling -> biological -> polishing/disinfection.
+Four fixed stages: screening/grit -> primary settling/solids separation ->
+biological -> polishing/disinfection. Every stage of every plant uses the same
+formula, C_i = C_(i-1) * (1 - eta_i); a stage a plant does not have gets
+eta = 0 (the water passes through unchanged). The only alternative formula is
+the first-order kinetic option for the biological stage (stage 3).
+
 Units: concentration mg/L, flow m3/day, volume m3, k in 1/day, load kg/day.
 (mg/L * m3/day = g/day, so kg/day = mg/L * m3/day / 1000.)
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+import math
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
 
 STAGE_NAMES = [
     "Screening & grit removal",
-    "Primary settling",
+    "Primary settling / solids separation",
     "Biological treatment",
     "Polishing & disinfection",
 ]
+N_STAGES = len(STAGE_NAMES)
+BIO = 2  # index of the biological stage (the one the kinetic option replaces)
 
-# DENR DAO 2016-08 BOD effluent limit (mg/L). The limit depends on the receiving
-# water class; 50 mg/L is used as the default. VERIFY against the DAO table for
-# your water class and change it in Params if needed.
+# DENR DAO 2016-08, Class C BOD limit (mg/L). The value used by the app and the
+# report comes from data/settings.json; this is only the fallback default.
 DAO_2016_08_BOD_LIMIT = 50.0
+
+# Floating-point round-off tolerance for the limit check: a chain that lands on
+# 50.00000000000001 mg/L must still count as meeting a 50 mg/L limit.
+LIMIT_TOL = 1e-9
+
+
+def meets_limit(c: float, limit: float) -> bool:
+    """Compliance test shared by the model summary and the animation."""
+    return bool(c <= limit + LIMIT_TOL)
 
 
 @dataclass(frozen=True)
 class Params:
-    influent_bod: float = 2000.0  # mg/L
-    flow: float = 50.0  # m3/day
-    removal: tuple = (0.05, 0.35, 0.92, 0.60)  # fractional removal per stage
+    influent_bod: float = 1000.0  # mg/L
+    flow: float = 21.0  # m3/day
+    removal: tuple = (0.0, 0.5, 0.9, 0.0)  # fractional removal per stage (exactly 4)
     limit: float = DAO_2016_08_BOD_LIMIT  # mg/L
     # Kinetic (biological stage) parameters
     k: float = 1.5  # first-order rate constant, 1/day
-    volume: float = 200.0  # reactor volume, m3
+    volume: float = 21.0  # reactor volume, m3  (V = Q * tau)
     reactor: str = "cstr"  # "cstr" or "pfr"
+    # Labels only (never used in the math): does the plant have this stage, and
+    # what does it call the unit?
+    present: tuple = (True, True, True, True)
+    unit_names: tuple = ("", "", "", "")
 
     def __post_init__(self):
-        if len(self.removal) != 4:
-            raise ValueError("removal needs exactly 4 values")
+        object.__setattr__(self, "removal", tuple(float(r) for r in self.removal))
+        object.__setattr__(self, "present", tuple(bool(x) for x in self.present))
+        object.__setattr__(self, "unit_names", tuple(str(x) for x in self.unit_names))
+        if len(self.removal) != N_STAGES:
+            raise ValueError(f"removal needs exactly {N_STAGES} values")
+        if len(self.present) != N_STAGES or len(self.unit_names) != N_STAGES:
+            raise ValueError(f"present and unit_names need exactly {N_STAGES} values")
         if any(not 0 <= r <= 1 for r in self.removal):
             raise ValueError("removal fractions must be in [0, 1]")
         if self.influent_bod < 0 or self.flow <= 0:
@@ -51,6 +76,22 @@ class Params:
     def hrt(self) -> float:
         """Hydraulic retention time (days) = V / Q."""
         return self.volume / self.flow
+
+    @property
+    def tau_hours(self) -> float:
+        return self.hrt * 24.0
+
+
+def unit_label(p: Params, i: int) -> str:
+    """The plant's own name for stage i, or 'not present'."""
+    if not p.present[i]:
+        return "not present"
+    return p.unit_names[i] or STAGE_NAMES[i]
+
+
+def volume_for(flow_m3_day: float, tau_hours: float) -> float:
+    """Reactor volume (m3) that gives retention time tau at flow Q: V = Q * tau."""
+    return flow_m3_day * tau_hours / 24.0
 
 
 def load_kg_day(conc_mg_l: float, flow_m3_day: float) -> float:
@@ -67,19 +108,26 @@ def kinetic_removal(p: Params) -> float:
     return 1.0 - remaining
 
 
-def simulate(p: Params, kinetic: bool = False) -> pd.DataFrame:
-    """Stage-by-stage simulation. If kinetic, the biological stage uses
-    first-order kinetics instead of the fixed removal fraction."""
+def effective_removal(p: Params, kinetic: bool = False) -> list:
+    """Removal fractions actually used: in kinetic mode the biological stage
+    uses first-order kinetics instead of its fixed fraction."""
     removal = list(p.removal)
     if kinetic:
-        removal[2] = kinetic_removal(p)
+        removal[BIO] = kinetic_removal(p)
+    return removal
+
+
+def simulate(p: Params, kinetic: bool = False) -> pd.DataFrame:
+    """Stage-by-stage simulation through the 4 stages."""
     rows, c = [], p.influent_bod
-    for name, r in zip(STAGE_NAMES, removal):
+    for i, (name, r) in enumerate(zip(STAGE_NAMES, effective_removal(p, kinetic))):
         c_in = c
         c = c_in * (1 - r)
         rows.append(
             {
                 "Stage": name,
+                "Unit": unit_label(p, i),
+                "Present": p.present[i],
                 "Removal fraction": r,
                 "BOD in (mg/L)": c_in,
                 "BOD out (mg/L)": c,
@@ -96,10 +144,7 @@ def simulate(p: Params, kinetic: bool = False) -> pd.DataFrame:
 
 def closed_form(p: Params, kinetic: bool = False) -> float:
     """Effluent BOD from C_out = C0 * prod(1 - r_i)."""
-    removal = list(p.removal)
-    if kinetic:
-        removal[2] = kinetic_removal(p)
-    return p.influent_bod * float(np.prod(1 - np.array(removal)))
+    return p.influent_bod * float(np.prod(1 - np.array(effective_removal(p, kinetic))))
 
 
 def verify(p: Params, kinetic: bool = False, tol: float = 1e-9) -> dict:
@@ -118,46 +163,184 @@ def summary(p: Params, kinetic: bool = False) -> dict:
         "influent_load_kg_day": load_kg_day(p.influent_bod, p.flow),
         "effluent_load_kg_day": load_kg_day(out, p.flow),
         "limit_mg_l": p.limit,
-        # small tolerance for floating-point round-off: the paper example gives
-        # 50.00000000000001 mg/L, which must count as meeting a 50 mg/L limit
-        "meets_limit": out <= p.limit + 1e-9,
+        "meets_limit": meets_limit(out, p.limit),
     }
 
 
-def sensitivity(p: Params, delta: float = 0.05) -> pd.DataFrame:
+# ---------- calibration ----------
+
+def calibrate(c0: float, measured: dict) -> tuple:
+    """Removal fraction of each of the 4 stages from a measured chain.
+
+    `measured` maps stage index (0-3) -> BOD leaving that stage (mg/L). Each
+    listed stage gets eta = 1 - C / C_previous_listed; unlisted stages get 0.
+    Unrounded; round only for display.
+    """
+    if c0 <= 0:
+        raise ValueError("influent BOD must be > 0")
+    if any(i not in range(N_STAGES) for i in measured):
+        raise ValueError("stage index must be 0-3")
+    eta, prev = [], float(c0)
+    for i in range(N_STAGES):
+        if i in measured:
+            c = float(measured[i])
+            if c <= 0:
+                raise ValueError("BOD values must be > 0")
+            if c > prev:
+                raise ValueError("BOD increases along the chain (negative removal)")
+            eta.append(1 - c / prev)
+            prev = c
+        else:
+            eta.append(0.0)
+    return tuple(eta)
+
+
+def calibrate_k(eta: float, tau_days: float, reactor: str = "cstr") -> float:
+    """First-order rate constant (1/day) that reproduces removal eta at retention time tau.
+
+    CSTR: k = eta / ((1 - eta) * tau)      PFR: k = -ln(1 - eta) / tau
+    """
+    if not 0 <= eta < 1:
+        raise ValueError("eta must be in [0, 1)")
+    if tau_days <= 0:
+        raise ValueError("tau must be > 0")
+    if reactor == "cstr":
+        return eta / ((1 - eta) * tau_days)
+    if reactor == "pfr":
+        return -math.log(1 - eta) / tau_days
+    raise ValueError("reactor must be 'cstr' or 'pfr'")
+
+
+def verify_chain(c0: float, measured: dict, unit_names=("", "", "", ""), tol: float = 1e-9) -> pd.DataFrame:
+    """Code verification: calibrate eta from a chain, run the model from C0, and
+    check every stage. Present stages must reproduce the source value; absent
+    stages (eta = 0) must pass the BOD through unchanged."""
+    eta = calibrate(c0, measured)
+    p = Params(influent_bod=c0, removal=eta, present=tuple(i in measured for i in range(N_STAGES)),
+               unit_names=unit_names)
+    rows = []
+    for i, row in simulate(p).iterrows():
+        if i in measured:
+            src = float(measured[i])
+            diff = abs(row["BOD out (mg/L)"] - src)
+            check = "matches source"
+        else:
+            src = float("nan")
+            diff = abs(row["BOD out (mg/L)"] - row["BOD in (mg/L)"])
+            check = "passes through"
+        rows.append({"Stage": row["Stage"], "Unit": row["Unit"], "Removal fraction": row["Removal fraction"],
+                     "Source BOD (mg/L)": src, "Simulated BOD (mg/L)": row["BOD out (mg/L)"],
+                     "Check": check, "Abs difference (mg/L)": diff,
+                     "Match": bool(diff <= tol * max(1.0, row["BOD out (mg/L)"]))})
+    return pd.DataFrame(rows)
+
+
+# ---------- sensitivity ----------
+
+def sensitivity(p: Params, deltas_points=(-5, -2, -1, 1, 2, 5), clip=(0.0, 0.999)) -> pd.DataFrame:
     """One-at-a-time sensitivity of effluent BOD to each stage's removal rate.
 
-    Each removal r_i is moved by +/- `delta` (absolute, clipped to [0, 1]). Because
-    C_out = C0 * prod(1 - r_i) is linear in each r_i, dC/dr_i = -C_out/(1 - r_i)
-    exactly; stages are ranked by the resulting BOD swing (mg/L).
+    Each eta_i is moved by an absolute number of percentage points and clipped to
+    `clip`; clipped runs are flagged. Stages with eta = 0 are skipped (see
+    `skipped_stages`).
     """
+    lo, hi = clip
     base = closed_form(p)
     rows = []
     for i, name in enumerate(STAGE_NAMES):
-        r = list(p.removal)
-        r[i] = min(1.0, r[i] + delta)
-        new = closed_form(replace(p, removal=tuple(r)))
-        r_lo = list(p.removal)
-        r_lo[i] = max(0.0, p.removal[i] - delta)
-        low = closed_form(replace(p, removal=tuple(r_lo)))
-        d = -base / (1 - p.removal[i]) if p.removal[i] < 1 else float("nan")
-        rows.append(
-            {
+        if p.removal[i] == 0:
+            continue
+        for d in deltas_points:
+            raw = p.removal[i] + d / 100.0
+            new_eta = min(hi, max(lo, raw))
+            r = list(p.removal)
+            r[i] = new_eta
+            c = closed_form(replace(p, removal=tuple(r)))
+            rows.append({
                 "Stage": name,
                 "Base removal": p.removal[i],
-                f"BOD if +{delta:.0%} (mg/L)": new,
-                f"BOD if -{delta:.0%} (mg/L)": low,
-                "Change for +delta (mg/L)": new - base,
-                "Swing (mg/L)": low - new,
-                "dC/dr (mg/L per unit r)": d,
-            }
-        )
+                "Delta (points)": d,
+                "New removal": new_eta,
+                "Clipped": not (lo <= raw <= hi),
+                "Effluent BOD (mg/L)": c,
+                "Change (mg/L)": c - base,
+                "Change (%)": 100 * (c - base) / base if base > 0 else float("nan"),
+            })
+    return pd.DataFrame(rows)
+
+
+def skipped_stages(p: Params) -> list:
+    """Stages left out of the sensitivity table (eta = 0), with the reason."""
+    return [(STAGE_NAMES[i], "not present" if not p.present[i] else "eta = 0")
+            for i in range(N_STAGES) if p.removal[i] == 0]
+
+
+def normalized_sensitivity(p: Params) -> pd.DataFrame:
+    """Normalized sensitivity S_i = (dC/d eta_i) * eta_i / C = -eta_i / (1 - eta_i),
+    ranked by |S_i| (largest = stage that most controls the effluent BOD)."""
+    base = closed_form(p)
+    rows = []
+    for i, (name, e) in enumerate(zip(STAGE_NAMES, p.removal)):
+        s = (-e / (1 - e) if e > 0 else 0.0) if e < 1 else float("nan")
+        d = -base / (1 - e) if e < 1 else float("nan")
+        rows.append({"Stage": name, "Unit": unit_label(p, i), "Removal fraction": e, "S_i": s,
+                     "dC/d eta (mg/L per unit eta)": d})
     df = pd.DataFrame(rows)
-    return df.sort_values("Swing (mg/L)", ascending=False).reset_index(drop=True)
+    df = df.reindex(df["S_i"].abs().sort_values(ascending=False, kind="stable").index).reset_index(drop=True)
+    df.insert(0, "Rank", range(1, len(df) + 1))
+    return df
+
+
+# ---------- forecasts across conditions ----------
+
+def c0_threshold(p: Params, kinetic: bool = False) -> float:
+    """Influent BOD at which the effluent just reaches the limit: C0* = limit / prod(1 - eta_i)."""
+    passthrough = closed_form(replace(p, influent_bod=1.0), kinetic)
+    return p.limit / passthrough if passthrough > 0 else float("inf")
+
+
+def influent_sweep(p: Params, c0_values, kinetic: bool = False) -> pd.DataFrame:
+    rows = []
+    for c0 in c0_values:
+        c = closed_form(replace(p, influent_bod=float(c0)), kinetic)
+        rows.append({"Influent BOD (mg/L)": float(c0), "Effluent BOD (mg/L)": c,
+                     "Meets limit": meets_limit(c, p.limit)})
+    return pd.DataFrame(rows)
+
+
+def series_run(p: Params, series: pd.DataFrame, kinetic: bool = False) -> tuple:
+    """Run the model on each measured influent value (columns: period, bod_mg_l).
+    Returns (per-period table, stats)."""
+    tbl = influent_sweep(p, series["bod_mg_l"], kinetic)
+    tbl.insert(0, "Period", list(series["period"]))
+    worst = tbl["Effluent BOD (mg/L)"].idxmax()
+    stats = {
+        "n": len(tbl),
+        "n_compliant": int(tbl["Meets limit"].sum()),
+        "pct_compliant": 100 * float(tbl["Meets limit"].mean()),
+        "mean_influent_mg_l": float(tbl["Influent BOD (mg/L)"].mean()),
+        "max_effluent_mg_l": float(tbl.loc[worst, "Effluent BOD (mg/L)"]),
+        "max_effluent_period": str(tbl.loc[worst, "Period"]),
+    }
+    return tbl, stats
+
+
+def tau_sweep(p: Params, tau_hours, k_by_reactor: dict) -> pd.DataFrame:
+    """Effluent BOD vs retention time for each reactor type at its own k.
+    Q stays fixed; V = Q * tau changes."""
+    rows = []
+    for reactor, k in k_by_reactor.items():
+        for t in tau_hours:
+            q = replace(p, reactor=reactor, k=k, volume=volume_for(p.flow, t))
+            c = closed_form(q, kinetic=True)
+            rows.append({"Reactor": reactor, "k (1/day)": k, "tau (h)": float(t),
+                         "Volume (m3)": q.volume, "Biological removal": kinetic_removal(q),
+                         "Effluent BOD (mg/L)": c, "Meets limit": meets_limit(c, p.limit)})
+    return pd.DataFrame(rows)
 
 
 def kinetic_grid(p: Params, hrts, flows=None) -> pd.DataFrame:
-    """Effluent BOD (mg/L) vs retention time and (optionally) flow rate.
+    """Effluent BOD (mg/L) vs retention time (days) and (optionally) flow rate.
 
     With a fixed volume, flow changes HRT; here we vary flow and set
     volume = hrt * flow so each (hrt, flow) pair is explicit.
@@ -171,9 +354,21 @@ def kinetic_grid(p: Params, hrts, flows=None) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def monte_carlo(p: Params, c0_values, n: int = 10000, seed: int = 0, kinetic: bool = False) -> dict:
+    """Resample measured influent values (with replacement) and report the
+    effluent distribution and the share of draws that meet the limit."""
+    rng = np.random.default_rng(seed)
+    draws = rng.choice(np.asarray(c0_values, float), size=n, replace=True)
+    ceff = draws * closed_form(replace(p, influent_bod=1.0), kinetic)
+    return {"n": n, "seed": seed, "mean_mg_l": float(ceff.mean()),
+            "p5_mg_l": float(np.percentile(ceff, 5)), "p95_mg_l": float(np.percentile(ceff, 95)),
+            "pct_compliant": 100 * float(np.mean(ceff <= p.limit + LIMIT_TOL)), "effluent": ceff}
+
+
 # ---------- comparison with published data ----------
 
 def percent_error(sim, obs):
+    """Signed percent error; take abs() when reporting magnitudes."""
     sim, obs = np.asarray(sim, float), np.asarray(obs, float)
     return 100 * (sim - obs) / obs
 
@@ -183,24 +378,22 @@ def rmse(sim, obs):
     return float(np.sqrt(np.mean((sim - obs) ** 2)))
 
 
-def compare_with_literature(p: Params, ref: pd.DataFrame, kinetic: bool = False) -> tuple:
-    """Compare simulated BOD per stage against reference data.
+def benchmark(p: Params, cases: pd.DataFrame, kinetic: bool = False) -> tuple:
+    """External benchmark: run the (calibrated) plant from each case's own influent
+    BOD and compare the final effluent with the observed value.
 
-    `ref` columns: source, stage (one of STAGE_NAMES), bod_mg_l (BOD *leaving* that stage).
-    The simulation is run from each source's own influent BOD if an
-    `influent_bod_mg_l` column is present, else from p.influent_bod.
-    Returns (per-row table, {'rmse': ..., 'mean_abs_pct_error': ...}).
+    `cases` columns: plant, source, influent_bod_mg_l, observed_mg_l.
+    Returns (per-case table, {'rmse': ..., 'mean_abs_pct_error': ...}).
     """
     out = []
-    for _, row in ref.iterrows():
-        c0 = row["influent_bod_mg_l"] if "influent_bod_mg_l" in ref.columns and pd.notna(
-            row.get("influent_bod_mg_l")) else p.influent_bod
-        sim = simulate(replace(p, influent_bod=float(c0)), kinetic)
-        s = float(sim.loc[sim["Stage"] == row["stage"], "BOD out (mg/L)"].iloc[0])
-        out.append({"source": row["source"], "stage": row["stage"],
-                    "observed (mg/L)": row["bod_mg_l"], "simulated (mg/L)": s,
-                    "percent error (%)": float(percent_error(s, row["bod_mg_l"]))})
+    for row in cases.itertuples():
+        s = closed_form(replace(p, influent_bod=float(row.influent_bod_mg_l)), kinetic)
+        err = float(percent_error(s, row.observed_mg_l))
+        out.append({"plant": row.plant, "source": row.source,
+                    "influent (mg/L)": float(row.influent_bod_mg_l),
+                    "observed (mg/L)": float(row.observed_mg_l), "simulated (mg/L)": s,
+                    "percent error (%)": err, "abs percent error (%)": abs(err)})
     tbl = pd.DataFrame(out)
     stats = {"rmse": rmse(tbl["simulated (mg/L)"], tbl["observed (mg/L)"]),
-             "mean_abs_pct_error": float(tbl["percent error (%)"].abs().mean())}
+             "mean_abs_pct_error": float(tbl["abs percent error (%)"].mean())}
     return tbl, stats
