@@ -233,3 +233,73 @@ def test_monte_carlo_is_reproducible(baliwag):
     a = m.monte_carlo(baliwag, vals, n=1000, seed=1)
     b = m.monte_carlo(baliwag, vals, n=1000, seed=1)
     assert a["mean_mg_l"] == b["mean_mg_l"] and a["pct_compliant"] == 100.0
+
+
+# ---------- required treatment (what it takes to pass at the 24-hour standard) ----------
+
+def _baliwag_rt():
+    from septage import data
+    plants, settings = data.load_plants(), data.load_settings()
+    ks = {rc: data.calibrated_k(plants, settings, rc) for rc in ("cstr", "pfr")}
+    return data.params_for("Baliwag", plants, settings), ks
+
+
+@pytest.mark.parametrize("c0, eff, passes, eta_req, h_cstr, h_pfr, v_cstr, v_pfr, r_cstr, r_pfr", [
+    (700, 7.70, True, 0.586777, 2.32, 7.70, 2.03, 6.74, "below range", "below range"),
+    (50 / ((121 / 700) * (7.7 / 121)), 50.00, True, 0.936364, 24.00, 24.00, 21.00, 21.00,
+     "within range", "within range"),
+    (5000, 55.00, False, 0.942149, 26.56, 24.83, 23.24, 21.73, "within range", "within range"),
+    (8000, 88.00, False, 0.963843, 43.48, 28.93, 38.04, 25.31, "above range", "within range"),
+])
+def test_required_treatment_table(c0, eff, passes, eta_req, h_cstr, h_pfr, v_cstr, v_pfr, r_cstr, r_pfr):
+    p, ks = _baliwag_rt()
+    out = m.required_treatment(p, c0, ks)
+    assert round(out["effluent_at_std_mg_l"], 2) == eff
+    assert out["passes_at_std"] is passes
+    assert round(out["eta3_required"], 6) == eta_req
+    c, f = out["by_reactor"]["cstr"], out["by_reactor"]["pfr"]
+    assert (round(c["tau_required_hours"], 2), round(f["tau_required_hours"], 2)) == (h_cstr, h_pfr)
+    assert (round(c["volume_required_m3"], 2), round(f["volume_required_m3"], 2)) == (v_cstr, v_pfr)
+    assert (c["range"], f["range"]) == (r_cstr, r_pfr)
+    assert c["extra_hours"] == pytest.approx(c["tau_required_hours"] - 24.0)
+    assert c["k_per_day"] == pytest.approx(14.714285714, rel=1e-6)
+    assert f["k_per_day"] == pytest.approx(2.754570217, rel=1e-6)
+
+
+@pytest.mark.parametrize("c0", [5000, 8000])
+@pytest.mark.parametrize("reactor", ["cstr", "pfr"])
+def test_required_treatment_round_trip(c0, reactor):
+    p, ks = _baliwag_rt()
+    tau = m.required_treatment(p, c0, ks)["by_reactor"][reactor]["tau_required_hours"]
+    q = replace(p, influent_bod=c0, reactor=reactor, k=ks[reactor], volume=m.volume_for(p.flow, tau))
+    assert m.closed_form(q, kinetic=True) == pytest.approx(50.0, rel=1e-9)
+
+
+@pytest.mark.parametrize("reactor", ["cstr", "pfr"])
+def test_required_treatment_consistent_with_model(reactor):
+    p, ks = _baliwag_rt()
+    p = replace(p, reactor=reactor, k=ks[reactor])
+    out = m.required_treatment(p, 700, ks)
+    assert out["c0_max_at_std_mg_l"] == pytest.approx(m.c0_threshold(p), rel=1e-9)
+    assert out["c0_max_at_std_mg_l"] == pytest.approx(4545.4545454, rel=1e-9)
+    assert out["effluent_at_std_mg_l"] == pytest.approx(m.closed_form(p), rel=1e-9)
+    assert out["bod_into_biological_mg_l"] == pytest.approx(121.0)
+
+
+def test_required_treatment_without_biological_need():
+    p, ks = _baliwag_rt()
+    out = m.required_treatment(p, 250, ks)  # 250 * 0.172857 = 43.2 mg/L < 50 already
+    assert out["needs_biological"] is False and out["eta3_required"] <= 0
+    for r in ("cstr", "pfr"):
+        assert out["by_reactor"][r]["tau_required_hours"] == 0.0
+        assert out["by_reactor"][r]["extra_hours"] == -24.0
+        assert out["by_reactor"][r]["range"] == "below range"
+
+
+def test_required_treatment_rejects_bad_input():
+    p, ks = _baliwag_rt()
+    with pytest.raises(ValueError):
+        m.required_treatment(replace(p, present=(True, True, False, True)), 700, ks)
+    for c0 in (0, -5):
+        with pytest.raises(ValueError):
+            m.required_treatment(p, c0, ks)

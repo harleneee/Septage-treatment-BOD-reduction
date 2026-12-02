@@ -9,7 +9,6 @@
   "baseline_plant": "Baliwag",
   "kinetic_plant": "Baliwag",
   "limit_mg_l": 50,
-  "flow_m3_day": 21,
   "tau_hours": {
     "baseline": 24,
     "min": 9,
@@ -48,10 +47,9 @@
   },
   "_sources": {
     "limit_mg_l": "DENR DAO 2016-08, Class C",
-    "flow_m3_day": "Baltazar et al. (2021): one 30 m3/day facility at 70% utilization",
     "tau_hours": "U.S. EPA (2002), Onsite Wastewater Treatment Systems Manual, EPA/625/R-00/008, TFS 3, Table 1",
     "c0_sweep": "Ontario MECP Design Guidelines Table 19-1; ADB (2016) Table 2.6",
     "influent_series": "World Bank (2006), Vol. 12, Table 4.1.3-1",
-    "kinetic_plant": "k is calibrated from this plant's biological stage at tau_hours.baseline; the kinetic option is available for every preset"
+    "kinetic_plant": "k is calibrated from Baliwag's biological stage at an assumed 24-hour retention time; the kinetic extension is a Baliwag model scenario"
   }
 }

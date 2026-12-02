@@ -17,7 +17,7 @@ def test_settings_load():
     s = data.load_settings()
     assert s["stages"] == m.STAGE_NAMES and s["kinetic_stage"] == "Biological treatment"
     assert s["baseline_plant"] == "Baliwag" and s["kinetic_plant"] == "Baliwag"
-    assert s["limit_mg_l"] == 50 and s["flow_m3_day"] == 21
+    assert s["limit_mg_l"] == 50
     assert s["tau_hours"] == {"baseline": 24, "min": 9, "max": 30}
     assert s["sensitivity_delta_points"] == [-5, -2, -1, 1, 2, 5]
     assert s["eta_clip"] == [0.0, 0.999]
@@ -65,6 +65,14 @@ def test_params_for_baseline(plants):
     assert p.volume == pytest.approx(21.0) and p.tau_hours == pytest.approx(24.0)
     assert p.k == pytest.approx(14.714285714, rel=1e-9)
     assert p.unit_names[2] == "Sequencing batch reactor"
+
+
+@pytest.mark.parametrize("name, flow", [("Baliwag", 21.0), ("Singh", 0.03), ("Maynilad", 240.0)])
+def test_preset_flow_uses_own_source(plants, name, flow):
+    p = data.params_for(name, plants, data.load_settings())
+    assert p.flow == flow
+    assert p.volume == pytest.approx(flow)  # 24-hour model baseline
+    assert data.plant_parameters(name)["flow_source"]
 
 
 S1, S2, S3 = m.STAGE_NAMES[0], m.STAGE_NAMES[1], m.STAGE_NAMES[2]

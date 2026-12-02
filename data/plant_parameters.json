@@ -1,0 +1,17 @@
+{
+  "Baliwag": {
+    "flow_m3_day": 21.0,
+    "flow_basis": "Estimated operating flow: 30 m3/day capacity at 70% utilization",
+    "flow_source": "Baltazar et al. (2021), Section 3.1"
+  },
+  "Singh": {
+    "flow_m3_day": 0.03,
+    "flow_basis": "Approximately 30 L of septage treated daily in the lab system",
+    "flow_source": "Singh et al. (2023), Section 2.1"
+  },
+  "Maynilad": {
+    "flow_m3_day": 240.0,
+    "flow_basis": "Design daily septage collection for the Project 7 SpTP; the separate sewage flow is 2,400 m3/day",
+    "flow_source": "Maynilad Water Services (2006), Section 4.1.2"
+  }
+}

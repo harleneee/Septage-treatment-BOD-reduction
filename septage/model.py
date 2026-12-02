@@ -299,6 +299,77 @@ def c0_threshold(p: Params, kinetic: bool = False) -> float:
     return p.limit / passthrough if passthrough > 0 else float("inf")
 
 
+def _tau_range_label(tau_hours: float, tau_range_hours) -> str:
+    lo, hi = tau_range_hours
+    if tau_hours < lo:
+        return "below range"
+    return "above range" if tau_hours > hi else "within range"
+
+
+def required_treatment(p: Params, c0: float, k_by_reactor: dict,
+                       tau_std_hours: float = 24.0, tau_range_hours=(9.0, 30.0)) -> dict:
+    """What it takes to pass: at the standard retention time, does raw septage of
+    strength c0 meet the limit, and if not, what biological share and retention time
+    (per reactor type) are needed? Uses the plant's fixed shares for the other stages.
+
+    P_other   = prod over i != BIO of (1 - eta_i)
+    C_eff_std = c0 * P_other * (1 - eta3_std),  eta3_std = kinetic removal at tau_std
+    eta3_req  = 1 - C_std / (c0 * P_other)
+    tau_req   = eta3_req / ((1 - eta3_req) k)  (CSTR)   or   -ln(1 - eta3_req) / k  (PFR)
+    """
+    if not p.present[BIO]:
+        raise ValueError("required treatment needs a plant with a biological stage")
+    if c0 <= 0:
+        raise ValueError("raw septage BOD must be > 0")
+    tau_std_days = tau_std_hours / 24.0
+    p_other = float(np.prod([1 - r for i, r in enumerate(p.removal) if i != BIO]))
+    k_std = k_by_reactor[p.reactor]
+    std = replace(p, influent_bod=float(c0), k=k_std, volume=volume_for(p.flow, tau_std_hours))
+    eta3_std = kinetic_removal(std)
+    effluent_std = c0 * p_other * (1 - eta3_std)
+    pass_through_std = p_other * (1 - eta3_std)
+    c0_max = p.limit / pass_through_std if pass_through_std > 0 else float("inf")
+
+    passed_on = c0 * p_other  # c0 through every stage except the biological one
+    eta3_req = 1 - p.limit / passed_on if passed_on > 0 else 0.0
+    inlet_bio = c0 * float(np.prod([1 - r for r in p.removal[:BIO]]))  # BOD entering the biological stage
+    needs_bio = eta3_req > 0
+
+    by_reactor = {}
+    for reactor in ("cstr", "pfr"):
+        k = k_by_reactor[reactor]
+        if not needs_bio:
+            tau_days = 0.0
+        elif reactor == "cstr":
+            tau_days = eta3_req / ((1 - eta3_req) * k)
+        else:
+            tau_days = -math.log(1 - eta3_req) / k
+        tau_h = tau_days * 24.0
+        by_reactor[reactor] = {
+            "k_per_day": k,
+            "tau_required_hours": tau_h,
+            "extra_hours": tau_h - tau_std_hours,
+            "volume_required_m3": volume_for(p.flow, tau_h),
+            "range": _tau_range_label(tau_h, tau_range_hours),
+        }
+    return {
+        "c0_mg_l": float(c0),
+        "limit_mg_l": p.limit,
+        "tau_std_hours": float(tau_std_hours),
+        "tau_range_hours": [float(tau_range_hours[0]), float(tau_range_hours[1])],
+        "effluent_at_std_mg_l": effluent_std,
+        "passes_at_std": meets_limit(effluent_std, p.limit),
+        "c0_max_at_std_mg_l": c0_max,
+        "removal": list(p.removal),
+        "bod_into_biological_mg_l": inlet_bio,
+        "eta3_std": eta3_std,
+        "eta3_required": eta3_req,
+        "needs_biological": needs_bio,
+        "reactor": p.reactor,
+        "by_reactor": by_reactor,
+    }
+
+
 def influent_sweep(p: Params, c0_values, kinetic: bool = False) -> pd.DataFrame:
     rows = []
     for c0 in c0_values:

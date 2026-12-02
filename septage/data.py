@@ -3,7 +3,7 @@
 data/plants.csv          published BOD chains, one row per point (long format);
                          each row names one of the 4 fixed stages
 data/influent_series.csv measured raw-septage BOD over time (C0 variability)
-data/settings.json       stage names, limit, flow, retention-time range,
+data/settings.json       stage names, limit, retention-time range,
                          sensitivity deltas, baseline plant
 
 Every number the model uses comes from these files, so the data can change
@@ -24,6 +24,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 PLANTS_CSV = DATA_DIR / "plants.csv"
 SERIES_CSV = DATA_DIR / "influent_series.csv"
 SETTINGS_JSON = DATA_DIR / "settings.json"
+PLANT_PARAMETERS_JSON = DATA_DIR / "plant_parameters.json"
 
 ROLES = ("calibration", "verification", "benchmark")
 TYPES = ("measured", "design")
@@ -31,7 +32,7 @@ INFLUENT, FINAL = "Influent", "Final effluent"
 STAGE_VALUES = (INFLUENT, *m.STAGE_NAMES, FINAL)
 PLANT_COLUMNS = ["source", "plant", "role", "type", "stage", "unit_name", "bod_mg_l"]
 SERIES_COLUMNS = ["source", "plant", "period", "bod_mg_l"]
-SETTINGS_KEYS = ["stages", "kinetic_stage", "baseline_plant", "kinetic_plant", "limit_mg_l", "flow_m3_day",
+SETTINGS_KEYS = ["stages", "kinetic_stage", "baseline_plant", "kinetic_plant", "limit_mg_l",
                  "tau_hours", "reactor_default", "sensitivity_delta_points", "eta_clip", "c0_sweep"]
 
 
@@ -62,8 +63,8 @@ def load_settings(path=None) -> dict:
     sweep = s["c0_sweep"]
     if not 0 < sweep["min"] < sweep["max"] or sweep["step"] <= 0:
         raise DataError("c0_sweep needs 0 < min < max and step > 0")
-    if s["limit_mg_l"] <= 0 or s["flow_m3_day"] <= 0:
-        raise DataError("limit_mg_l and flow_m3_day must be > 0")
+    if s["limit_mg_l"] <= 0:
+        raise DataError("limit_mg_l must be > 0")
     return s
 
 
@@ -107,6 +108,17 @@ def load_plants(path=None) -> pd.DataFrame:
 
 def plant_names(plants: pd.DataFrame, roles=("calibration", "verification")) -> list:
     return list(dict.fromkeys(plants.loc[plants["role"].isin(roles), "plant"]))
+
+
+def plant_parameters(name: str, path=None) -> dict:
+    with open(path or PLANT_PARAMETERS_JSON, encoding="utf-8") as f:
+        values = json.load(f)
+    if name not in values:
+        raise DataError(f"no plant parameters for {name!r}")
+    result = values[name]
+    if result.get("flow_m3_day", 0) <= 0 or not result.get("flow_source"):
+        raise DataError(f"invalid flow parameters for {name!r}")
+    return result
 
 
 def preset(plants: pd.DataFrame, name: str) -> dict:
@@ -174,7 +186,7 @@ def params_for(name: str, plants: pd.DataFrame, settings: dict, **overrides) -> 
     reactor='pfr') replace any field; with tau_hours, V = Q * tau."""
     pr = preset(plants, name)
     reactor = overrides.pop("reactor", settings["reactor_default"])
-    flow = overrides.pop("flow", settings["flow_m3_day"])
+    flow = overrides.pop("flow", plant_parameters(name)["flow_m3_day"])
     tau_h = overrides.pop("tau_hours", settings["tau_hours"]["baseline"])
     k = overrides.pop("k", None)
     if k is None:

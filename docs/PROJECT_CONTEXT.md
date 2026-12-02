@@ -112,7 +112,7 @@ Most results in the paper use Baliwag's values. The exceptions are verification 
 - **Pausta is not the same process:** Pausta's plant is chemical (acid hydrolysis, struvite precipitation), so the comparison is a realism check, not a strict validation.
 - **η = 0 means "not measured or not present",** not "this unit does nothing". Baliwag's screening is lumped into stage 2.
 - **k and τ:** k is identified only together with the assumed τ (kτ).
-- **One flow for every preset:** Q = 21 m³/day is Baliwag's flow. Singh is lab-scale and Maynilad's design flow isn't in our data, so their loads are "at Q = 21".
+- **Plant-specific flows:** Baliwag uses an estimated operating flow of 21 m³/day (30 m³/day capacity at 70% utilization); Singh reports 30 L/day (0.03 m³/day); Maynilad's Project 7 design specifies 240 m³/day for septage, separate from 2,400 m³/day of sewage. These are different kinds of values (estimate, lab dosing, design), recorded with sources in `data/plant_parameters.json`.
 - **Singh's influent spread:** Singh's influent SD differs between its Table 2 (±304) and Table 3 (±1,196.4).
 - **Conflicting septage strengths:** two Metro Manila sources disagree. Dagat-Dagatan measured 1,655–4,063 mg/L; ADB Table 2.6 reports 5,000–8,000 mg/L for another facility. Both are reported.
 - **Monte Carlo:** resampling the 11 measured months always gives 100 % compliance, so the per-month table is reported instead (Monte Carlo is available but off in `settings.json`).
