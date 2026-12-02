@@ -32,16 +32,38 @@ export function ResultCards({ summary, c0, flow }) {
 // Pass or fail against the effluent limit, for every preset and Custom.
 export function StatusCard({ summary, children }) {
   const pass = summary.meets_limit
+  const effluent = summary.effluent_bod_mg_l
+  const limit = summary.limit_mg_l
+  const difference = Math.abs(limit - effluent)
+  const barWidth = limit > 0 ? Math.min(100, Math.max(0, effluent / limit * 100)) : 0
   return (
-    <section aria-live="polite" className="glass flex flex-col gap-3 p-6">
-      <span className="kicker">DAO 2016-08, Class C</span>
-      <span className={`flex items-center gap-3 font-serif text-[38px] leading-none ${pass ? 'text-pass' : 'text-fail'}`}>
-        <span className={`h-3 w-3 rounded-full ${pass ? 'bg-pass' : 'bg-fail'} shadow-[0_0_18px_currentColor]`} aria-hidden="true" />
-        {pass ? 'Pass' : 'Fail'}
-      </span>
-      <p className="text-[12.5px] leading-relaxed text-haze">
-        Final BOD {fmt(summary.effluent_bod_mg_l)} mg/L {pass ? '≤' : '>'} {fmt(summary.limit_mg_l, 0)} mg/L limit.
-      </p>
+    <section aria-live="polite" className="glass flex flex-col gap-5 p-6" aria-label="BOD reference check">
+      <div className="flex items-center justify-between gap-3">
+        <span className="kicker">BOD reference check</span>
+        <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-semibold ${pass ? 'border-pass/40 bg-pass/10 text-pass' : 'border-fail/40 bg-fail/10 text-fail'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${pass ? 'bg-pass' : 'bg-fail'}`} aria-hidden="true" />
+          {pass ? 'Pass' : 'Fail'}
+        </span>
+      </div>
+      <div>
+        <p className="text-[12px] text-haze">Final BOD</p>
+        <p className="mt-1 flex items-baseline gap-2 font-serif tabular-nums text-mist">
+          <strong className="text-[42px] font-normal leading-none">{fmt(effluent)}</strong>
+          <span className="text-[16px]">mg/L</span>
+        </p>
+      </div>
+      <div>
+        <div className="mb-2 flex justify-between gap-2 text-[12px] text-haze">
+          <span>0</span><span>Reference limit: {fmt(limit, 0)} mg/L</span>
+        </div>
+        <div className="relative h-2.5 overflow-hidden rounded-full bg-white/15" role="img" aria-label={`Final BOD ${fmt(effluent)} milligrams per liter; reference limit ${fmt(limit, 0)} milligrams per liter`}>
+          <div className={`h-full rounded-full ${pass ? 'bg-pass' : 'bg-fail'}`} style={{ width: `${barWidth}%` }} />
+        </div>
+        <p className={`mt-2.5 text-[13px] font-medium ${pass ? 'text-pass' : 'text-fail'}`}>
+          {fmt(difference)} mg/L {pass ? 'below' : 'above'} the reference limit
+        </p>
+      </div>
+      <p className="border-t border-white/10 pt-3 text-[11px] leading-relaxed text-faint">DAO 2016-08 · Class C comparison</p>
       {children}
     </section>
   )
