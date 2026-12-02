@@ -107,6 +107,8 @@ function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
     : `Stages ${skipped.slice(0, -1).map((s) => s.i + 1).join(', ')} and ${skipped[skipped.length - 1].i + 1}`
   // Stage 3 must leave this much so that stage 4 (if any) brings it to the limit.
   const target3 = limit / (1 - e4)
+  // The share k is set from: the user's stage 3 at the 24 h standard, or Baliwag's measured 93.6%.
+  const kEta = own ? e3c : BALIWAG_ETA3
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03111a]/70 p-4 backdrop-blur-sm"
@@ -195,98 +197,102 @@ function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
           {showMath ? '▾ Hide the formulas' : '▸ Show the formulas'}
         </button>
         {showMath && (
-          <div className="opacity-90">
-        {/* ---------------- Part A ---------------- */}
-        <Section n="1" title={atStd ? `Run every stage at the ${std}-hour standard` : 'Run every stage as you set it'}>
-          <Sub>
-            Every stage uses the same rule: the BOD leaving a stage is the BOD entering it times (1 − <V v="η" />),
-            where <V v="η" /> is the share of BOD that stage removes.
-          </Sub>
-          <Eq><V v="C" s="i" /> = <V v="C" s="i−1" /> (1 − <V v="η" s="i" />)</Eq>
-          <p className="mt-1 text-[13px] text-haze">
-            Raw septage entering the plant: <span className="font-serif text-[15px] text-mist"><V v="C" s="0" /> = {f1(c0)} mg/L</span>
-          </p>
-          <ol className="flex flex-col">
-            {rows.map((row) => (
-              <li key={row.i} className={`flex flex-col gap-1.5 border-t border-white/10 py-4 ${row.i === BIO ? '-mx-4 rounded-2xl border-transparent bg-white/[0.05] px-4' : ''}`}>
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-[13.5px] font-medium text-mist">
-                    Stage {row.i + 1} · {row.name}
-                    {row.unit && <span className="ml-2 text-[12px] font-normal text-faint">({row.unit})</span>}
-                  </span>
-                </div>
-                <EtaLine row={row} reactor={reactor} k={k} std={std} cur={cur} atStd={atStd} kinetic={kinetic} own={own} />
-                <Eq>
-                  <V v="C" s={row.i + 1} /> = <V v="C" s={row.i} /> (1 − <V v="η" s={row.i + 1} />) = {f1(row.cin)} × (1 − {sh(row.eta)}) = <strong className="whitespace-nowrap">{f1(row.out)} mg/L</strong>
-                </Eq>
-              </li>
-            ))}
-          </ol>
-          <Result tone={passCur ? 'pass' : 'fail'}>
-            Treated water <V v="C" s="eff" /> = <V v="C" s="4" /> = {f1(effCur)} mg/L {passCur ? '≤' : '>'} {fmt(limit, 0)} mg/L: {passCur ? 'passes' : 'fails'} at {f1(cur)} h.
-          </Result>
-        </Section>
+          <div className="mt-5 flex flex-col gap-6">
+            {/* Symbol key */}
+            <div className="rounded-2xl bg-white/[0.04] px-5 py-4">
+              <p className="mb-2 text-[12.5px] font-medium text-faint">What the symbols mean</p>
+              <ul className="grid grid-cols-1 gap-x-6 gap-y-1 text-[13px] text-haze sm:grid-cols-2">
+                <li><V v="C" /> = BOD, how dirty the water is (mg/L)</li>
+                <li><V v="η" /> = share a stage removes (0.9364 means 93.64%)</li>
+                <li><V v="k" /> = how fast the bacteria clean (per day)</li>
+                <li><V v="τ" /> = time in the bacteria tank (days; hours ÷ 24)</li>
+                <li><V v="Q" /> = flow, water treated per day (m³/day)</li>
+                <li><V v="V" /> = tank size (m³)</li>
+              </ul>
+            </div>
 
-        {/* ---------------- Part B ---------------- */}
-        <Section n="2" title="Find the stage-3 time that just meets the limit">
-          {!data.needs_biological ? (
-            <Sub>
-              Without stage 3, the other stages already bring the septage to {f1(c0 * removal.reduce((a, e, i) => (i === BIO ? a : a * (1 - e)), 1))} mg/L,
-              which is within the limit, so stage 3 needs no time.
-            </Sub>
-          ) : (
-            <ol className="flex flex-col gap-5">
-              <Step label="a" title="Share stage 3 must remove">
-                <Sub>The other stages stay the same, so stage 3 still receives {f1(c2)} mg/L{e4 > 0 ? ', and stage 4 still removes its share after it' : ''}.</Sub>
-                {e4 > 0 ? (
-                  <Eq><V v="η" s="3" /> = 1 − <V v="C" s="std" /> / [<V v="C" s="2" />(1 − <V v="η" s="4" />)] = 1 − {fmt(limit, 0)} / [{f1(c2)} × (1 − {sh(e4)})] = <strong>{sh(e3r)}</strong> ({pc(e3r)})</Eq>
-                ) : (
-                  <Eq><V v="η" s="3" /> = 1 − <V v="C" s="std" /> / <V v="C" s="2" /> = 1 − {fmt(limit, 0)} / {f1(c2)} = <strong>{sh(e3r)}</strong> ({pc(e3r)})</Eq>
-                )}
-                <Sub>Right now (at {f1(cur)} h) it removes {pc(e3c)}.</Sub>
-              </Step>
-              <Step label="b" title="Time that gives this share">
-                <Sub>The stage-3 formula, solved for <V v="τ" />:</Sub>
-                {reactor === 'pfr' ? (
-                  <Eq><V v="τ" /> = −ln(1 − <V v="η" s="3" />) / <V v="k" /> = −ln({sh(1 - e3r)}) / {k.toFixed(3)} = {tauReqDays.toFixed(3)} days</Eq>
-                ) : (
-                  <Eq><V v="τ" /> = <V v="η" s="3" /> / [(1 − <V v="η" s="3" />) <V v="k" />] = {sh(e3r)} / ({sh(1 - e3r)} × {k.toFixed(3)}) = {tauReqDays.toFixed(3)} days</Eq>
-                )}
-                <Eq>{tauReqDays.toFixed(3)} days × 24 = <strong>{f1(r.tau_required_hours)} h</strong></Eq>
-              </Step>
-              <Step label="c" title={atStd ? `Compared with the ${std}-hour standard` : 'Compared with your stage 3'}>
-                {r.extra_hours > 0 ? (
-                  <Eq>{f1(r.tau_required_hours)} h − {f1(cur)} h = <strong>+{f1(r.extra_hours)} h</strong> more</Eq>
-                ) : (
-                  <Eq>{f1(cur)} h − {f1(r.tau_required_hours)} h = <strong>{f1(-r.extra_hours)} h</strong> to spare</Eq>
-                )}
-                {!atStd && (
-                  <Sub>
-                    Against the {std} h design time: {r.tau_required_hours <= std
-                      ? `${f1(r.tau_required_hours)} h ≤ ${std} h, so a standard ${std}-hour tank would pass.`
-                      : `${f1(r.tau_required_hours)} h > ${std} h, so even a standard tank needs ${f1(r.extra_vs_std_hours)} h more.`}
-                  </Sub>
-                )}
-                <Sub>
-                  Tank volume <V v="V" /> = <V v="Q" /> × <V v="τ" /> = {fmt(flow, flow < 1 ? 3 : 0)} × {tauReqDays.toFixed(3)} = {f1(r.volume_required_m3)} m³
-                  ({f1(flow * std / 24)} m³ at {std} h). {r.range === 'within range'
-                    ? `This is within the typical ${data.tau_range_hours[0]}–${data.tau_range_hours[1]} h range.`
-                    : `This is ${r.range === 'above range' ? 'above' : 'below'} the typical ${data.tau_range_hours[0]}–${data.tau_range_hours[1]} h range.`}
-                </Sub>
-              </Step>
-            </ol>
-          )}
-        </Section>
+            <Formula n="A" title="The rule for every stage"
+              why="Each stage removes a share of the BOD that reaches it. What it does not remove goes on to the next stage.">
+              <Eq><V v="C" s="out" /> = <V v="C" s="in" /> × (1 − <V v="η" />)</Eq>
+              {working.map((row) => (
+                <Eq key={row.i}>Stage {row.i + 1}: {f1(row.cin)} × (1 − {sh(row.eta)}) = <strong>{f1(row.out)} mg/L</strong></Eq>
+              ))}
+            </Formula>
 
-        {/* ---------------- Check ---------------- */}
-        {data.needs_biological && (
-          <Section n="3" title="Check">
-            <Eq>Stage 3 at {f1(r.tau_required_hours)} h: {f1(c2)} × (1 − {sh(e3r)}) = {f1(c3req)} mg/L</Eq>
-            {e4 > 0 && <Eq>Stage 4: {f1(c3req)} × (1 − {sh(e4)}) = {f1(c4req)} mg/L</Eq>}
-            <Result tone="pass">{f1(c4req)} mg/L ≤ {fmt(limit, 0)} mg/L: just meets the limit.</Result>
-          </Section>
-        )}
+            <Formula n="B" title="The bacteria speed, k"
+              why={own
+                ? `We know one thing about your stage 3: it removes ${p1(kEta)} in the ${std}-hour standard. k is the speed that gives exactly that.`
+                : `We know one thing from Baliwag: its bacteria tank removes 93.6% (121 → 7.7 mg/L), and we assume it takes the ${std}-hour standard. k is the speed that gives exactly that.`}>
+              {reactor === 'pfr' ? (
+                <>
+                  <Eq><V v="k" /> = −ln(1 − <V v="η" />) ÷ <V v="τ" /></Eq>
+                  <Eq><V v="k" /> = −ln(1 − {sh(kEta)}) ÷ 1 = <strong>{k.toFixed(3)} per day</strong></Eq>
+                </>
+              ) : (
+                <>
+                  <Eq><V v="k" /> = <V v="η" /> ÷ [(1 − <V v="η" />) × <V v="τ" />]</Eq>
+                  <Eq><V v="k" /> = {sh(kEta)} ÷ [{sh(1 - kEta)} × 1] = <strong>{k.toFixed(3)} per day</strong></Eq>
+                </>
+              )}
+              <Sub>{std} hours = 1 day, which is why the time is written as 1.</Sub>
+              {!atStd && (
+                <>
+                  <Sub>With this speed, your {f1(cur)} hours ({tauCurDays.toFixed(3)} days) give stage 3's share now:</Sub>
+                  {reactor === 'pfr'
+                    ? <Eq><V v="η" /> = 1 − e<sup>−<i>k</i><i>τ</i></sup> = 1 − e<sup>−{k.toFixed(3)} × {tauCurDays.toFixed(3)}</sup> = <strong>{sh(e3c)}</strong> ({p1(e3c)})</Eq>
+                    : <Eq><V v="η" /> = (<V v="k" /> × <V v="τ" />) ÷ (1 + <V v="k" /> × <V v="τ" />) = ({k.toFixed(3)} × {tauCurDays.toFixed(3)}) ÷ (1 + {k.toFixed(3)} × {tauCurDays.toFixed(3)}) = <strong>{sh(e3c)}</strong> ({p1(e3c)})</Eq>}
+                </>
+              )}
+            </Formula>
 
+            {data.needs_biological && (
+              <>
+                <Formula n="C" title="The share stage 3 must remove"
+                  why={e4 > 0
+                    ? `The treated water must end at the ${fmt(limit, 0)} mg/L limit after stage 4, so stage 3 must leave ${f1(target3)} mg/L.`
+                    : `The treated water must end at the ${fmt(limit, 0)} mg/L limit. Stage 3 receives ${f1(c2)} mg/L and must leave only ${fmt(limit, 0)}.`}>
+                  {e4 > 0 ? (
+                    <>
+                      <Eq><V v="η" /> = 1 − limit ÷ [<V v="C" s="in" /> × (1 − <V v="η" s="4" />)]</Eq>
+                      <Eq><V v="η" /> = 1 − {fmt(limit, 0)} ÷ [{f1(c2)} × (1 − {sh(e4)})] = <strong>{sh(e3r)}</strong> ({p1(e3r)})</Eq>
+                    </>
+                  ) : (
+                    <>
+                      <Eq><V v="η" /> = 1 − limit ÷ <V v="C" s="in" /></Eq>
+                      <Eq><V v="η" /> = 1 − {fmt(limit, 0)} ÷ {f1(c2)} = <strong>{sh(e3r)}</strong> ({p1(e3r)})</Eq>
+                    </>
+                  )}
+                </Formula>
+
+                <Formula n="D" title="The time that gives this share"
+                  why="The same bacteria formula as in B, turned around to give the time instead of the speed.">
+                  {reactor === 'pfr' ? (
+                    <>
+                      <Eq><V v="τ" /> = −ln(1 − <V v="η" />) ÷ <V v="k" /></Eq>
+                      <Eq><V v="τ" /> = −ln(1 − {sh(e3r)}) ÷ {k.toFixed(3)} = {tauReqDays.toFixed(3)} days</Eq>
+                    </>
+                  ) : (
+                    <>
+                      <Eq><V v="τ" /> = <V v="η" /> ÷ [(1 − <V v="η" />) × <V v="k" />]</Eq>
+                      <Eq><V v="τ" /> = {sh(e3r)} ÷ [{sh(1 - e3r)} × {k.toFixed(3)}] = {tauReqDays.toFixed(3)} days</Eq>
+                    </>
+                  )}
+                  <Eq>{tauReqDays.toFixed(3)} days × 24 = <strong>{f1(r.tau_required_hours)} hours</strong>, which is {f1(r.tau_required_hours)} − {f1(cur)} = <strong>{f1(r.extra_hours)} hours more</strong></Eq>
+                </Formula>
+
+                <Formula n="E" title="The tank size this needs"
+                  why="A longer stay at the same flow needs a bigger tank.">
+                  <Eq><V v="V" /> = <V v="Q" /> × <V v="τ" /></Eq>
+                  <Eq><V v="V" /> = {fmt(flow, flow < 1 ? 3 : 0)} × {tauReqDays.toFixed(3)} = <strong>{f1(r.volume_required_m3)} m³</strong> (now {f1(flow * cur / 24)} m³)</Eq>
+                </Formula>
+
+                <Formula n="F" title="Check" why="Run stage 3 again at the new time, using the rule from A.">
+                  <Eq>{f1(c2)} × (1 − {sh(e3r)}) = <strong>{f1(c3req)} mg/L</strong></Eq>
+                  {e4 > 0 && <Eq>Stage 4: {f1(c3req)} × (1 − {sh(e4)}) = <strong>{f1(c4req)} mg/L</strong></Eq>}
+                  <Result tone="pass">{f1(c4req)} mg/L ≤ {fmt(limit, 0)} mg/L: it just meets the limit.</Result>
+                </Formula>
+              </>
+            )}
           </div>
         )}
 
@@ -371,3 +377,18 @@ function EtaLine({ row, reactor, k, std, cur, atStd, kinetic, own }) {
 // Short plain names for the table (the unit name when the plant has one).
 const PLAIN = ['screening', 'solids separation', 'bacteria tank', 'polishing']
 function plainName(row) { return PLAIN[row.i] }
+
+function Formula({ n, title, why, children }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="flex items-baseline gap-3">
+        <span className="font-serif text-[18px] leading-none text-faint">{n}</span>
+        <span className="text-[14.5px] font-medium text-mist">{title}</span>
+      </h3>
+      <div className="flex flex-col gap-1.5 pl-7">
+        <Sub>{why}</Sub>
+        {children}
+      </div>
+    </section>
+  )
+}
