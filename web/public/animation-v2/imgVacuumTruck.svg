@@ -1,0 +1,26 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="201" height="96.75" viewBox="0 0 201 96.75" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="vacuum-truck">
+<path id="Vector" d="M100.5 96.75C156.005 96.75 201 90.7058 201 83.25C201 75.7942 156.005 69.75 100.5 69.75C44.9954 69.75 0 75.7942 0 83.25C0 90.7058 44.9954 96.75 100.5 96.75Z" fill="#092633" fill-opacity="0.22"/>
+<path id="Vector_2" d="M10.5 53.25L139.5 48.75L187.5 65.25L165 80.25L10.5 71.25V53.25Z" fill="#234554" stroke-width="1.5" stroke="#6C96A2"/>
+<path id="Vector_3" d="M42 87.75C48.6274 87.75 54 81.0343 54 72.75C54 64.4657 48.6274 57.75 42 57.75C35.3726 57.75 30 64.4657 30 72.75C30 81.0343 35.3726 87.75 42 87.75Z" fill="#102C3B" stroke-width="3" stroke="#6E929E"/>
+<path id="Vector_4" d="M42 80.25C44.8995 80.25 47.25 76.8921 47.25 72.75C47.25 68.6079 44.8995 65.25 42 65.25C39.1005 65.25 36.75 68.6079 36.75 72.75C36.75 76.8921 39.1005 80.25 42 80.25Z" fill="#9BB8BD"/>
+<path id="Vector_5" d="M157.5 93.75C164.127 93.75 169.5 87.0343 169.5 78.75C169.5 70.4657 164.127 63.75 157.5 63.75C150.873 63.75 145.5 70.4657 145.5 78.75C145.5 87.0343 150.873 93.75 157.5 93.75Z" fill="#102C3B" stroke-width="3" stroke="#6E929E"/>
+<path id="Vector_6" d="M157.5 86.25C160.399 86.25 162.75 82.8921 162.75 78.75C162.75 74.6079 160.399 71.25 157.5 71.25C154.601 71.25 152.25 74.6079 152.25 78.75C152.25 82.8921 154.601 86.25 157.5 86.25Z" fill="#9BB8BD"/>
+<path id="Vector_7" d="M28.5 6.75L97.5 5.25C115.5 8.25 124.5 17.75 124.5 33.75C124.5 49.75 116.5 58.25 100.5 59.25H28.5V6.75Z" fill="url(#paint0_linear_0_37)" stroke-width="1.5" stroke="#9CBDC4"/>
+<path id="Vector_8" d="M28.5 59.25C39.2696 59.25 48 47.4975 48 33C48 18.5025 39.2696 6.75 28.5 6.75C17.7304 6.75 9 18.5025 9 33C9 47.4975 17.7304 59.25 28.5 59.25Z" fill="#7297A0" stroke-width="1.5" stroke="#B2D0D3"/>
+<path id="Vector_9" d="M28.5 51C35.1274 51 40.5 42.9411 40.5 33C40.5 23.0589 35.1274 15 28.5 15C21.8726 15 16.5 23.0589 16.5 33C16.5 42.9411 21.8726 51 28.5 51Z" fill="#426C7B" stroke-width="1.5" stroke="#A0C0C7"/>
+<path id="Vector_10" d="M48 11.25L97.5 9.75M60 8.25V56.25M94.5 8.25V56.25" stroke-width="3" stroke="#BDDDE0" stroke-opacity="0.6"/>
+<path id="Vector_11" d="M123 23.25L159 27.75L181.5 54.75V72.75L163.5 78.75L123 63.75V23.25Z" fill="#698D99" stroke-width="1.5" stroke-linejoin="round" stroke="#AAC7CC"/>
+<path id="Vector_12" d="M132 30.75L154.5 35.25L168 51.75L132 44.25V30.75Z" fill="#173D50" stroke-width="1.5" stroke="#92BAC5"/>
+<path id="Vector_13" d="M171 60.75L180 57.75V65.25L171 68.25V60.75Z" fill="#B5D6D7"/>
+<path id="Vector_14" d="M130.5 50.25L151.5 56.25V69.75" stroke-width="1.5" stroke="#284C5E"/>
+<path id="Vector_15" d="M61.5 0.75H82.5V8.25H61.5V0.75Z" fill="#9B9470" stroke-width="1.5" stroke="#C2B78C"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_37" x1="28.5" y1="5.25" x2="28.5" y2="59.25" gradientUnits="userSpaceOnUse">
+<stop stop-color="#698E99"/>
+<stop offset="0.35" stop-color="#284F61"/>
+<stop offset="1" stop-color="#102F40"/>
+</linearGradient>
+</defs>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" overflow="visible" style="display: block;" width="255" height="267.923" viewBox="0 0 255 267.923" fill="none">
+<g id="biological-reactor">
+<path id="Vector" d="M1.5 213.873V237.873C1.5 276.873 253.5 276.873 253.5 237.873V213.873H1.5Z" fill="url(#paint0_linear_0_75)" stroke-width="1.6" stroke="#538F9F" />
+<path id="Vector_2" d="M127.5 247.873C197.088 247.873 253.5 232.651 253.5 213.873C253.5 195.095 197.088 179.873 127.5 179.873C57.9121 179.873 1.5 195.095 1.5 213.873C1.5 232.651 57.9121 247.873 127.5 247.873Z" fill="#295767" stroke-width="1.5" stroke="#6EA2AF" />
+<path id="Vector_3" d="M3.5 35.8731C3.5 -8.12694 251.5 -8.12694 251.5 35.8731V212.873C251.5 257.873 3.5 257.873 3.5 212.873V35.8731Z" fill="url(#paint1_linear_0_75)" stroke-width="2" stroke="#60B8CC" />
+<path id="Vector_4" d="M127.5 67.8731C195.983 67.8731 251.5 53.5462 251.5 35.8731C251.5 18.2 195.983 3.87306 127.5 3.87306C59.0167 3.87306 3.5 18.2 3.5 35.8731C3.5 53.5462 59.0167 67.8731 127.5 67.8731Z" fill="#23617A" fill-opacity="0.16" stroke-width="1.2" stroke="#529CAF" />
+<g id="aeration-diffusers">
+<path id="Vector_9" d="M34.5 207.873H220.5M57.5 195.873V220.873M103.5 192.873V224.873M150.5 192.873V224.873M197.5 195.873V220.873" stroke-width="9" stroke-linecap="round" stroke="#153F55" />
+<path id="Vector_10" d="M34.5 205.873H220.5" stroke-width="3" stroke-linecap="round" stroke="#8AC7D5" />
+<path id="Vector_11" d="M57.5 195.873V219.873M103.5 192.873V223.873M150.5 192.873V223.873M197.5 195.873V219.873" stroke-width="5" stroke-linecap="round" stroke="#5AB2C6" />
+<path id="Vector_12" d="M57.5 195.873V196.353M57.5 219.873V219.393M103.5 192.873V193.39M103.5 223.873V223.356M150.5 192.873V193.39M150.5 223.873V223.356M197.5 195.873V196.353M197.5 219.873V219.393M57.5 200.193V201.153M57.5 204.993V205.953M57.5 209.793V210.753M57.5 214.593V215.553M103.5 197.523V198.556M103.5 202.69V203.723M103.5 207.856V208.89M103.5 213.023V214.056M103.5 218.19V219.223M150.5 197.523V198.556M150.5 202.69V203.723M150.5 207.856V208.89M150.5 213.023V214.056M150.5 218.19V219.223M197.5 200.193V201.153M197.5 204.993V205.953M197.5 209.793V210.753M197.5 214.593V215.553" stroke-width="1.4" stroke="#C6F8F5" />
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_75" x1="1.5" y1="213.873" x2="1.5" y2="267.123" gradientUnits="userSpaceOnUse">
+<stop stop-color="#698E99" />
+<stop offset="0.35" stop-color="#284F61" />
+<stop offset="1" stop-color="#102F40" />
+</linearGradient>
+<linearGradient id="paint1_linear_0_75" x1="3.5" y1="2.87306" x2="250.988" y2="65.8238" gradientUnits="userSpaceOnUse">
+<stop stop-color="#68BACC" stop-opacity="0.36" />
+<stop offset="0.22" stop-color="#C5EFF1" stop-opacity="0.08" />
+<stop offset="0.7" stop-color="#2C7187" stop-opacity="0.12" />
+<stop offset="1" stop-color="#A0E4EE" stop-opacity="0.48" />
+</linearGradient>
+<linearGradient id="paint2_linear_0_75" x1="10.5" y1="54.4921" x2="126.926" y2="265.288" gradientUnits="userSpaceOnUse">
+<stop stop-color="#54DDEB" stop-opacity="0.86" />
+<stop offset="0.45" stop-color="#139FBE" stop-opacity="0.88" />
+<stop offset="1" stop-color="#104D6B" />
+</linearGradient>
+<linearGradient id="paint3_linear_0_75" x1="10.5" y1="53.3806" x2="32.9738" y2="153.444" gradientUnits="userSpaceOnUse">
+<stop stop-color="#B1F5F4" />
+<stop offset="0.45" stop-color="#3DCBDD" />
+<stop offset="1" stop-color="#16829E" />
+</linearGradient>
+<linearGradient id="paint4_linear_0_75" x1="3.5" y1="35.8731" x2="246.012" y2="107.217" gradientUnits="userSpaceOnUse">
+<stop stop-color="#68BACC" stop-opacity="0.36" />
+<stop offset="0.22" stop-color="#C5EFF1" stop-opacity="0.08" />
+<stop offset="0.7" stop-color="#2C7187" stop-opacity="0.12" />
+<stop offset="1" stop-color="#A0E4EE" stop-opacity="0.48" />
+</linearGradient>
+</defs>
+</svg>

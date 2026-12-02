@@ -125,7 +125,7 @@ export default function App() {
                 <>
                   {anim.run
                     ? <AnimationPanel run={anim.run} stale={stale} onRun={runSimulation} running={anim.running} error={anim.error} />
-                    : <StageGraph result={result} inputs={inputs} plantLabel={plantLabel} onRun={runSimulation} running={anim.running} error={anim.error} />}
+                    : <StageGraph result={result} inputs={inputs} plantLabel={plantLabel} error={anim.error} />}
                   {anim.run && <StageGraph compact result={result} inputs={inputs} plantLabel={plantLabel} />}
                   <ResultCards summary={result.summary} c0={inputs.c0} flow={inputs.flow} />
                   {inputs.kinetic && <TreatmentTime data={kin.data} inputs={inputs} />}

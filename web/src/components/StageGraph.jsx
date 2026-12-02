@@ -1,11 +1,10 @@
 // BOD after each stage on the Simulation tab. Before the first run it is the main
-// panel (with the Run button); after a run the truck animation takes its place and
+// panel; after a run the truck animation takes its place and
 // this graph sits below it at a smaller size.
 import { VBarChart } from './Charts.jsx'
-import { Play } from './Icons.jsx'
 import { stageItems } from './StagesView.jsx'
 
-export default function StageGraph({ result, inputs, plantLabel, compact, onRun, running, error }) {
+export default function StageGraph({ result, inputs, plantLabel, compact, error }) {
   const items = stageItems(result, inputs, plantLabel)
   if (compact) {
     return (
@@ -24,10 +23,6 @@ export default function StageGraph({ result, inputs, plantLabel, compact, onRun,
             Each stage removes a share of the BOD that reaches it. Run the simulation to watch the truck carry this septage through the plant.
           </p>
         </div>
-        <button type="button" onClick={onRun} disabled={running}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[14px] font-medium text-ink shadow-[0_10px_30px_rgba(0,20,30,.25)] transition-transform hover:-translate-y-0.5 disabled:opacity-70">
-          <Play width={15} height={15} /> {running ? 'Preparing animation…' : 'Run simulation'}
-        </button>
       </header>
       {error && <p role="alert" className="text-[12.5px] text-fail">{error}</p>}
       <VBarChart items={items} limit={result.summary.limit_mg_l} height={300} />
