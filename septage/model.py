@@ -306,8 +306,19 @@ def _tau_range_label(tau_hours: float, tau_range_hours) -> str:
     return "above range" if tau_hours > hi else "within range"
 
 
+def _tau_for_removal(eta: float, k: float, reactor: str) -> float:
+    """Retention time (hours) at which the biological stage removes eta:
+    CSTR tau = eta / ((1 - eta) k),  PFR tau = -ln(1 - eta) / k."""
+    if eta <= 0:
+        return 0.0
+    eta = min(eta, 1 - 1e-12)
+    days = eta / ((1 - eta) * k) if reactor == "cstr" else -math.log(1 - eta) / k
+    return days * 24.0
+
+
 def required_treatment(p: Params, c0: float, k_by_reactor: dict,
-                       tau_std_hours: float = 24.0, tau_range_hours=(9.0, 30.0)) -> dict:
+                       tau_std_hours: float = 24.0, tau_range_hours=(9.0, 30.0),
+                       eta3_current: float | None = None) -> dict:
     """What it takes to pass: at the standard retention time, does raw septage of
     strength c0 meet the limit, and if not, what biological share and retention time
     (per reactor type) are needed? Uses the plant's fixed shares for the other stages.
@@ -316,6 +327,11 @@ def required_treatment(p: Params, c0: float, k_by_reactor: dict,
     C_eff_std = c0 * P_other * (1 - eta3_std),  eta3_std = kinetic removal at tau_std
     eta3_req  = 1 - C_std / (c0 * P_other)
     tau_req   = eta3_req / ((1 - eta3_req) k)  (CSTR)   or   -ln(1 - eta3_req) / k  (PFR)
+
+    eta3_current is the biological removal of the run being shown (a custom share,
+    or kinetics at a chosen tau). Its equivalent retention time is the starting
+    point, so extra_hours = tau_req - tau_current. If omitted, the run is taken to
+    be the standard tank (tau_current = tau_std).
     """
     if not p.present[BIO]:
         raise ValueError("required treatment needs a plant with a biological stage")
@@ -334,6 +350,8 @@ def required_treatment(p: Params, c0: float, k_by_reactor: dict,
     eta3_req = 1 - p.limit / passed_on if passed_on > 0 else 0.0
     inlet_bio = c0 * float(np.prod([1 - r for r in p.removal[:BIO]]))  # BOD entering the biological stage
     needs_bio = eta3_req > 0
+    eta3_cur = eta3_std if eta3_current is None else float(eta3_current)
+    effluent_cur = c0 * p_other * (1 - eta3_cur)
 
     by_reactor = {}
     for reactor in ("cstr", "pfr"):
@@ -345,10 +363,13 @@ def required_treatment(p: Params, c0: float, k_by_reactor: dict,
         else:
             tau_days = -math.log(1 - eta3_req) / k
         tau_h = tau_days * 24.0
+        tau_cur = tau_std_hours if eta3_current is None else _tau_for_removal(eta3_cur, k, reactor)
         by_reactor[reactor] = {
             "k_per_day": k,
+            "tau_current_hours": tau_cur,
             "tau_required_hours": tau_h,
-            "extra_hours": tau_h - tau_std_hours,
+            "extra_hours": tau_h - tau_cur,
+            "extra_vs_std_hours": tau_h - tau_std_hours,
             "volume_required_m3": volume_for(p.flow, tau_h),
             "range": _tau_range_label(tau_h, tau_range_hours),
         }
@@ -364,6 +385,9 @@ def required_treatment(p: Params, c0: float, k_by_reactor: dict,
         "bod_into_biological_mg_l": inlet_bio,
         "eta3_std": eta3_std,
         "eta3_required": eta3_req,
+        "eta3_current": eta3_cur,
+        "effluent_current_mg_l": effluent_cur,
+        "passes_current": meets_limit(effluent_cur, p.limit),
         "needs_biological": needs_bio,
         "reactor": p.reactor,
         "by_reactor": by_reactor,

@@ -234,8 +234,8 @@ def kinetics(req: SimulateRequest):
 
 @app.post("/api/required-treatment")
 def required_treatment(req: SimulateRequest):
-    """What it takes to pass: the result at the 24-hour standard and the stage-3
-    retention time (per reactor type) that just meets the limit. Only for the
+    """What it takes to pass: the stage-3 retention time (per reactor type) that
+    just meets the limit, compared with the current stage 3 and the 24-hour design. Only for the
     kinetic plant (Baliwag), because k is calibrated on its biological tank."""
     plants, settings = _plants(), _settings()
     if req.plant != settings["kinetic_plant"]:
@@ -244,8 +244,10 @@ def required_treatment(req: SimulateRequest):
     tau = settings["tau_hours"]
     ks = {rc: data.calibrated_k(plants, settings, rc) for rc in ("cstr", "pfr")}
     try:
+        # Start from the stage 3 the user is looking at (custom share or kinetic tau).
+        eta3_now = m.effective_removal(p, req.kinetic)[m.BIO]
         out = m.required_treatment(p, p.influent_bod, ks, tau_std_hours=tau["baseline"],
-                                   tau_range_hours=(tau["min"], tau["max"]))
+                                   tau_range_hours=(tau["min"], tau["max"]), eta3_current=eta3_now)
     except ValueError as e:
         raise HTTPException(422, str(e))
     if not math.isfinite(out["c0_max_at_std_mg_l"]):

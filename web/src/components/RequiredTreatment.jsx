@@ -10,30 +10,38 @@ const TANK = { pfr: 'plug-flow tank', cstr: 'fully mixed tank' }
 const f1 = (x) => fmt(x, 1)
 const sh = (x) => x.toFixed(4)
 const pc = (x) => `${(x * 100).toFixed(1)} %`
+const isAtStd = (cur, std) => Math.abs(cur - std) < 0.05
 
 // Math typography: italic serif variables with real sub/superscripts.
 const V = ({ v, s }) => <span className="font-serif italic">{v}{s !== undefined && <sub className="not-italic">{s}</sub>}</span>
 const Eq = ({ children }) => <p className="font-serif text-[15px] leading-relaxed text-mist tabular-nums">{children}</p>
 const Sub = ({ children }) => <p className="text-[13px] leading-relaxed text-haze tabular-nums">{children}</p>
 
-export default function RequiredTreatment({ data, stages, inputs, summary }) {
+export default function RequiredTreatment({ data, stages, inputs }) {
   const [open, setOpen] = useState(false)
   const reactor = inputs.reactor === 'pfr' ? 'pfr' : 'cstr'
   const r = data.by_reactor[reactor]
   const [lo, hi] = data.tau_range_hours
   const std = data.tau_std_hours
+  const cur = r.tau_current_hours
+  const atStd = isAtStd(cur, std)
+  const strong = (x) => <strong className="font-semibold text-mist">{f1(x)} h</strong>
+  const range = r.range === 'above range' && <>, above the typical {lo}–{hi} h range</>
 
+  // The starting point is the stage 3 of the run on screen, so the advice always
+  // matches the Fail above it.
   let line
   if (!data.needs_biological) {
-    line = <>At the {std}-hour standard, the other stages alone bring this septage under the limit.</>
-  } else if (r.extra_hours > 0) {
-    line = (
-      <>To pass, the stage-3 tank needs <strong className="font-semibold text-mist">{f1(r.tau_required_hours)} h</strong> instead
-        of {std} h <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>
-        {r.range === 'above range' && <>, above the typical {lo}–{hi} h range</>}.</>
-    )
+    line = <>The other stages alone bring this septage under the limit.</>
+  } else if (atStd) {
+    line = <>To pass, stage 3 needs {strong(r.tau_required_hours)} instead of {std} h <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>{range}.</>
   } else {
-    line = <>At the {std}-hour standard this septage passes; stage 3 needs at least <strong className="font-semibold text-mist">{f1(r.tau_required_hours)} h</strong>.</>
+    line = (
+      <>Your stage 3 works like a {strong(cur)} tank. To pass it needs {strong(r.tau_required_hours)} <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>{range}.{' '}
+        {r.tau_required_hours <= std
+          ? <>Back at the {std} h design time it would pass.</>
+          : <>That is {f1(r.extra_vs_std_hours)} h more than the {std} h design time.</>}</>
+    )
   }
 
   return (
@@ -44,12 +52,12 @@ export default function RequiredTreatment({ data, stages, inputs, summary }) {
         className="self-start text-[12.5px] text-mist underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white/80">
         How is this computed?
       </button>
-      {open && <Explainer data={data} stages={stages} reactor={reactor} summary={summary} flow={inputs.flow} onClose={() => setOpen(false)} />}
+      {open && <Explainer data={data} stages={stages} reactor={reactor} kinetic={inputs.kinetic} flow={inputs.flow} onClose={() => setOpen(false)} />}
     </div>
   )
 }
 
-function Explainer({ data, stages, reactor, summary, flow, onClose }) {
+function Explainer({ data, stages, reactor, kinetic, flow, onClose }) {
   const closeRef = useRef(null)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -60,28 +68,30 @@ function Explainer({ data, stages, reactor, summary, flow, onClose }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow }
   }, [onClose])
 
-  const { c0_mg_l: c0, limit_mg_l: limit, tau_std_hours: std, removal, eta3_std: e3s, eta3_required: e3r } = data
+  const { c0_mg_l: c0, limit_mg_l: limit, tau_std_hours: std, removal, eta3_required: e3r } = data
   const r = data.by_reactor[reactor]
   const k = r.k_per_day
-  const tauStdDays = std / 24
+  const cur = r.tau_current_hours
+  const atStd = isAtStd(cur, std)
+  const tauCurDays = cur / 24
+  const e3c = data.eta3_current
   const tauReqDays = r.tau_required_hours / 24
 
-  // Part A: every stage at the standard time.
+  // Part A: every stage as the current run has it.
   const rows = []
   let c = c0
   for (let i = 0; i < 4; i++) {
-    const eta = i === BIO ? e3s : removal[i]
+    const eta = i === BIO ? e3c : removal[i]
     const out = c * (1 - eta)
     const name = stages[i]?.stage ?? `Stage ${i + 1}`
     const unit = stages[i]?.unit ?? ''
     rows.push({ i, name, unit: unit === name || unit === 'not present' ? '' : unit, present: stages[i]?.present ?? true, eta, cin: c, out })
     c = out
   }
-  const effStd = rows[3].out
-  const passStd = data.passes_at_std
+  const effCur = rows[3].out
+  const passCur = data.passes_current
   const c2 = data.bod_into_biological_mg_l
   const e4 = removal[3]
-  const differs = Math.abs(summary.effluent_bod_mg_l - effStd) > 1e-6 * Math.max(1, effStd)
 
   // Part B check: stage 3 at the required time, then stage 4.
   const c3req = c2 * (1 - e3r)
@@ -104,15 +114,8 @@ function Explainer({ data, stages, reactor, summary, flow, onClose }) {
           </p>
         </header>
 
-        {differs && (
-          <p className="mt-5 rounded-2xl border border-note/30 bg-note/10 px-4 py-3 text-[12.5px] leading-relaxed text-haze">
-            Your current inputs give {f1(summary.effluent_bod_mg_l)} mg/L because stage 3 is set differently
-            (a custom share or a different time). This calculation starts from the {std}-hour standard tank.
-          </p>
-        )}
-
         {/* ---------------- Part A ---------------- */}
-        <Section n="1" title={`Run every stage at the ${std}-hour standard`}>
+        <Section n="1" title={atStd ? `Run every stage at the ${std}-hour standard` : 'Run every stage as you set it'}>
           <Sub>
             Every stage uses the same rule: the BOD leaving a stage is the BOD entering it times (1 − <V v="η" />),
             where <V v="η" /> is the share of BOD that stage removes.
@@ -130,15 +133,15 @@ function Explainer({ data, stages, reactor, summary, flow, onClose }) {
                     {row.unit && <span className="ml-2 text-[12px] font-normal text-faint">({row.unit})</span>}
                   </span>
                 </div>
-                <EtaLine row={row} reactor={reactor} k={k} std={std} tauStdDays={tauStdDays} />
+                <EtaLine row={row} reactor={reactor} k={k} std={std} cur={cur} atStd={atStd} kinetic={kinetic} />
                 <Eq>
                   <V v="C" s={row.i + 1} /> = <V v="C" s={row.i} /> (1 − <V v="η" s={row.i + 1} />) = {f1(row.cin)} × (1 − {sh(row.eta)}) = <strong className="whitespace-nowrap">{f1(row.out)} mg/L</strong>
                 </Eq>
               </li>
             ))}
           </ol>
-          <Result tone={passStd ? 'pass' : 'fail'}>
-            Treated water <V v="C" s="eff" /> = <V v="C" s="4" /> = {f1(effStd)} mg/L {passStd ? '≤' : '>'} {fmt(limit, 0)} mg/L: {passStd ? 'passes' : 'fails'} at {std} h.
+          <Result tone={passCur ? 'pass' : 'fail'}>
+            Treated water <V v="C" s="eff" /> = <V v="C" s="4" /> = {f1(effCur)} mg/L {passCur ? '≤' : '>'} {fmt(limit, 0)} mg/L: {passCur ? 'passes' : 'fails'} at {f1(cur)} h.
           </Result>
         </Section>
 
@@ -158,7 +161,7 @@ function Explainer({ data, stages, reactor, summary, flow, onClose }) {
                 ) : (
                   <Eq><V v="η" s="3" /> = 1 − <V v="C" s="std" /> / <V v="C" s="2" /> = 1 − {fmt(limit, 0)} / {f1(c2)} = <strong>{sh(e3r)}</strong> ({pc(e3r)})</Eq>
                 )}
-                <Sub>At {std} h it removes {pc(e3s)}.</Sub>
+                <Sub>Right now (at {f1(cur)} h) it removes {pc(e3c)}.</Sub>
               </Step>
               <Step label="b" title="Time that gives this share">
                 <Sub>The stage-3 formula, solved for <V v="τ" />:</Sub>
@@ -169,11 +172,18 @@ function Explainer({ data, stages, reactor, summary, flow, onClose }) {
                 )}
                 <Eq>{tauReqDays.toFixed(3)} days × 24 = <strong>{f1(r.tau_required_hours)} h</strong></Eq>
               </Step>
-              <Step label="c" title={`Compared with the ${std}-hour standard`}>
+              <Step label="c" title={atStd ? `Compared with the ${std}-hour standard` : 'Compared with your stage 3'}>
                 {r.extra_hours > 0 ? (
-                  <Eq>{f1(r.tau_required_hours)} h − {std} h = <strong>+{f1(r.extra_hours)} h</strong> more</Eq>
+                  <Eq>{f1(r.tau_required_hours)} h − {f1(cur)} h = <strong>+{f1(r.extra_hours)} h</strong> more</Eq>
                 ) : (
-                  <Eq>{std} h − {f1(r.tau_required_hours)} h = <strong>{f1(-r.extra_hours)} h</strong> to spare</Eq>
+                  <Eq>{f1(cur)} h − {f1(r.tau_required_hours)} h = <strong>{f1(-r.extra_hours)} h</strong> to spare</Eq>
+                )}
+                {!atStd && (
+                  <Sub>
+                    Against the {std} h design time: {r.tau_required_hours <= std
+                      ? `${f1(r.tau_required_hours)} h ≤ ${std} h, so a standard ${std}-hour tank would pass.`
+                      : `${f1(r.tau_required_hours)} h > ${std} h, so even a standard tank needs ${f1(r.extra_vs_std_hours)} h more.`}
+                  </Sub>
                 )}
                 <Sub>
                   Tank volume <V v="V" /> = <V v="Q" /> × <V v="τ" /> = {fmt(flow, flow < 1 ? 3 : 0)} × {tauReqDays.toFixed(3)} = {f1(r.volume_required_m3)} m³
@@ -234,16 +244,26 @@ function Result({ tone, children }) {
 
 // Where each stage's share comes from.
 const BALIWAG_ETA2 = 1 - 121 / 700
-function EtaLine({ row, reactor, k, std, tauStdDays }) {
+function EtaLine({ row, reactor, k, std, cur, atStd, kinetic }) {
   const n = row.i + 1
   if (row.i === BIO) {
+    const d = cur / 24
+    const days = atStd ? fmt(d, 0) : d.toFixed(3)
+    const typed = !kinetic && !atStd  // the user set the share directly
     return (
       <>
-        <Sub>The share depends on how long the septage stays in the tank, <V v="τ" /> = {std} h = {fmt(tauStdDays, 0)} day:</Sub>
-        {reactor === 'pfr' ? (
-          <Eq><V v="η" s="3" /> = 1 − e<sup>−<i>k</i><i>τ</i></sup> = 1 − e<sup>−{k.toFixed(3)} × {fmt(tauStdDays, 0)}</sup> = {sh(row.eta)} ({pc(row.eta)})</Eq>
+        {typed ? (
+          <Sub>
+            You set <V v="η" s="3" /> = {pc(row.eta)}. Stage 3's share depends on how long the septage stays in the tank,
+            so this share is what a tank of <V v="τ" /> = {f1(cur)} h = {days} day gives:
+          </Sub>
         ) : (
-          <Eq><V v="η" s="3" /> = <i>kτ</i> / (1 + <i>kτ</i>) = ({k.toFixed(3)} × {fmt(tauStdDays, 0)}) / (1 + {k.toFixed(3)} × {fmt(tauStdDays, 0)}) = {sh(row.eta)} ({pc(row.eta)})</Eq>
+          <Sub>The share depends on how long the septage stays in the tank, <V v="τ" /> = {f1(cur)} h = {days} day{atStd ? '' : 's'}:</Sub>
+        )}
+        {reactor === 'pfr' ? (
+          <Eq><V v="η" s="3" /> = 1 − e<sup>−<i>k</i><i>τ</i></sup> = 1 − e<sup>−{k.toFixed(3)} × {days}</sup> = {sh(row.eta)} ({pc(row.eta)})</Eq>
+        ) : (
+          <Eq><V v="η" s="3" /> = <i>kτ</i> / (1 + <i>kτ</i>) = ({k.toFixed(3)} × {days}) / (1 + {k.toFixed(3)} × {days}) = {sh(row.eta)} ({pc(row.eta)})</Eq>
         )}
         <Sub>
           <V v="k" /> = {k.toFixed(3)} per day is set so that {std} h reproduces Baliwag's measured biological removal

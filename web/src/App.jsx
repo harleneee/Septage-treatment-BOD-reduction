@@ -157,7 +157,7 @@ export default function App() {
           {result && (
             <StatusCard summary={result.summary}>
               {!result.summary.meets_limit && inputs.plant === kineticPlant && req.data && (
-                <RequiredTreatment data={req.data} stages={result.stages} inputs={inputs} summary={result.summary} />
+                <RequiredTreatment data={req.data} stages={result.stages} inputs={inputs} />
               )}
             </StatusCard>
           )}

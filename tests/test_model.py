@@ -303,3 +303,25 @@ def test_required_treatment_rejects_bad_input():
     for c0 in (0, -5):
         with pytest.raises(ValueError):
             m.required_treatment(p, c0, ks)
+
+
+def test_required_treatment_starts_from_current_stage3():
+    """A custom stage-3 share is the starting point: its equivalent time is reported,
+    and extra_hours is measured from it, so a failing run never shows 'enough'."""
+    from septage import data as d
+    plants, settings = d.load_plants(), d.load_settings()
+    p = d.params_for("Baliwag", plants, settings)
+    ks = {rc: d.calibrated_k(plants, settings, rc) for rc in ("cstr", "pfr")}
+    # Untouched Baliwag share (93.6 %) is the 24 h tank.
+    base = m.required_treatment(p, 700.0, ks, eta3_current=p.removal[m.BIO])
+    for rc in ("cstr", "pfr"):
+        assert base["by_reactor"][rc]["tau_current_hours"] == pytest.approx(24.0, rel=1e-9)
+    # Lowered share: the run fails, the hint asks for more time than it has.
+    out = m.required_treatment(p, 2900.0, ks, eta3_current=0.3)
+    assert not out["passes_current"]
+    assert out["passes_at_std"]
+    r = out["by_reactor"]["cstr"]
+    assert r["extra_hours"] > 0
+    assert r["tau_current_hours"] + r["extra_hours"] == pytest.approx(r["tau_required_hours"])
+    assert r["extra_vs_std_hours"] < 0
+    assert out["effluent_current_mg_l"] == pytest.approx(2900 * (121 / 700) * 0.7)
