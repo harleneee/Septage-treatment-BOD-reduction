@@ -98,6 +98,15 @@ function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
   // Part B check: stage 3 at the required time, then stage 4.
   const c3req = c2 * (1 - e3r)
   const c4req = c3req * (1 - e4)
+  const [showMath, setShowMath] = useState(false)
+  const p1 = (x) => `${(x * 100).toFixed(1)}%`
+  const working = rows.filter((row) => row.eta > 0)
+  const lastWorking = working.length ? working[working.length - 1].i : -1
+  const skipped = rows.filter((row) => row.eta === 0)
+  const skippedText = skipped.length === 1 ? `Stage ${skipped[0].i + 1}`
+    : `Stages ${skipped.slice(0, -1).map((s) => s.i + 1).join(', ')} and ${skipped[skipped.length - 1].i + 1}`
+  // Stage 3 must leave this much so that stage 4 (if any) brings it to the limit.
+  const target3 = limit / (1 - e4)
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#03111a]/70 p-4 backdrop-blur-sm"
@@ -110,12 +119,83 @@ function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
 
         <header className="pr-12">
           <span className="kicker">How is this computed?</span>
-          <h2 id="rt-title" className="mt-2 font-serif text-[26px] leading-tight text-mist">Stage-3 time needed to pass</h2>
+          <h2 id="rt-title" className="mt-2 font-serif text-[26px] leading-tight text-mist">How many hours does the tank need?</h2>
           <p className="mt-2 text-[13px] text-haze">
             Baliwag · {TANK[reactor]} · raw septage {fmt(c0, 0)} mg/L · limit {fmt(limit, 0)} mg/L
           </p>
         </header>
 
+        {/* ---------------- Plain version ---------------- */}
+        <Section n="1" title={`What happens now, with ${f1(cur)} hours in the tank`}>
+          <table className="w-full text-[13.5px] tabular-nums">
+            <thead>
+              <tr className="text-left text-[12px] text-faint">
+                <th className="pb-2 font-normal">Step</th>
+                <th className="pb-2 text-right font-normal">BOD after it</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-white/10">
+                <td className="py-2 text-haze">Raw septage</td>
+                <td className="py-2 text-right text-mist">{f1(c0)} mg/L</td>
+              </tr>
+              {working.map((row) => (
+                <tr key={row.i} className="border-t border-white/10">
+                  <td className="py-2 text-haze">
+                    Stage {row.i + 1}, {plainName(row)} (removes {p1(row.eta)}{row.i === BIO ? ` in ${f1(cur)} h` : ''})
+                  </td>
+                  <td className={`py-2 text-right ${row.i === lastWorking ? 'font-semibold' : ''} text-mist`}>{f1(row.out)} mg/L</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-[13.5px] leading-relaxed text-haze">
+            {f1(effCur)} mg/L is {passCur ? 'within' : 'above'} the {fmt(limit, 0)} mg/L limit, so it <span className={passCur ? 'text-pass' : 'text-fail'}>{passCur ? 'passes' : 'fails'}</span>.
+            {skipped.length > 0 && <> {skippedText} remove nothing here, so {skipped.length > 1 ? 'they change' : 'it changes'} nothing.</>}
+          </p>
+        </Section>
+
+        {!data.needs_biological ? (
+          <Section n="2" title="How much the bacteria tank must remove">
+            <p className="text-[13.5px] leading-relaxed text-haze">
+              The other stages alone already bring this septage under the limit, so the tank needs no extra time.
+            </p>
+          </Section>
+        ) : (
+          <>
+            <Section n="2" title="How much the bacteria tank must remove">
+              <p className="text-[13.5px] leading-relaxed text-haze">
+                To bring {f1(c2)} mg/L down to {f1(target3)} mg/L{e4 > 0 ? <> (stage 4 then takes it to {fmt(limit, 0)})</> : ''}, stage 3
+                must remove <strong className="text-mist">{p1(e3r)}</strong> instead of {p1(e3c)}.
+              </p>
+            </Section>
+
+            <Section n="3" title="How many hours that takes">
+              <p className="text-[13.5px] leading-relaxed text-haze">
+                {own ? 'With your setting, the' : 'Baliwag\u2019s'} bacteria remove {p1(e3c)} in {f1(cur)} hours.
+                To remove {p1(e3r)}, they need <strong className="text-mist">{f1(r.tau_required_hours)} hours</strong>,
+                which is <strong className="text-mist">{f1(r.extra_hours)} hours more</strong>.
+                The tank would need to be {f1(r.volume_required_m3)} m³ instead of {f1(flow * cur / 24)} m³.
+              </p>
+              {r.range !== 'within range' && (
+                <p className="text-[12.5px] leading-relaxed text-faint">
+                  This is {r.range === 'above range' ? 'longer' : 'shorter'} than the usual {data.tau_range_hours[0]} to {data.tau_range_hours[1]} hours for this kind of tank.
+                </p>
+              )}
+              <p className="text-[13.5px] leading-relaxed text-haze">
+                <span className="text-mist">Check:</span> {f1(c2)} mg/L through a {f1(r.tau_required_hours)}-hour tank comes out
+                at {f1(c3req)} mg/L{e4 > 0 ? <>, and stage 4 takes it to {f1(c4req)} mg/L</> : ''}, so it just passes. <span className="text-pass">✓</span>
+              </p>
+            </Section>
+          </>
+        )}
+
+        <button type="button" onClick={() => setShowMath((v) => !v)}
+          className="mt-7 text-[12.5px] text-mist underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white/80">
+          {showMath ? '▾ Hide the formulas' : '▸ Show the formulas'}
+        </button>
+        {showMath && (
+          <div className="opacity-90">
         {/* ---------------- Part A ---------------- */}
         <Section n="1" title={atStd ? `Run every stage at the ${std}-hour standard` : 'Run every stage as you set it'}>
           <Sub>
@@ -207,9 +287,11 @@ function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
           </Section>
         )}
 
+          </div>
+        )}
+
         <footer className="mt-7 border-t border-white/10 pt-4 text-[11.5px] leading-relaxed text-faint">
-          Assumes the other stages keep their shares at any septage strength, and that <i>k</i> stays as calibrated
-          from one Baliwag measurement at {std} h; times far from {std} h are estimates.
+          This is an estimate: it assumes the bacteria work like {own ? 'your stage-3 setting at the 24-hour standard' : 'Baliwag\u2019s measured tank'}, and that the other stages keep their shares.
         </footer>
       </div>
     </div>,
@@ -285,3 +367,7 @@ function EtaLine({ row, reactor, k, std, cur, atStd, kinetic, own }) {
   }
   return <Eq><V v="η" s={n} /> = {sh(row.eta)} ({pc(row.eta)}) <span className="font-sans text-[12.5px] text-faint"> · your value</span></Eq>
 }
+
+// Short plain names for the table (the unit name when the plant has one).
+const PLAIN = ['screening', 'solids separation', 'bacteria tank', 'polishing']
+function plainName(row) { return PLAIN[row.i] }
