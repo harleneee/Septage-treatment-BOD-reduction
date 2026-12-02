@@ -14,6 +14,7 @@ import PresetNote from './components/PresetNote.jsx'
 import { usePost } from './hooks/usePost.js'
 import { HowCalculated, TreatmentTime } from './components/SimulationExtras.jsx'
 import RequiredTreatment from './components/RequiredTreatment.jsx'
+import ShareNeeded from './components/ShareNeeded.jsx'
 
 
 // Inputs for a preset, exactly as the data files define it.
@@ -125,7 +126,7 @@ export default function App() {
                 <>
                   {anim.run
                     ? <AnimationPanel run={anim.run} stale={stale} onRun={runSimulation} running={anim.running} error={anim.error} />
-                    : <StageGraph result={result} inputs={inputs} plantLabel={plantLabel} onRun={runSimulation} running={anim.running} error={anim.error} />}
+                    : <StageGraph result={result} inputs={inputs} plantLabel={plantLabel} error={anim.error} />}
                   {anim.run && <StageGraph compact result={result} inputs={inputs} plantLabel={plantLabel} />}
                   <ResultCards summary={result.summary} c0={inputs.c0} flow={inputs.flow} />
                   {inputs.kinetic && <TreatmentTime data={kin.data} inputs={inputs} />}
@@ -158,6 +159,9 @@ export default function App() {
             <StatusCard summary={result.summary}>
               {!result.summary.meets_limit && inputs.plant === kineticPlant && req.data && (
                 <RequiredTreatment data={req.data} stages={result.stages} inputs={inputs} />
+              )}
+              {!result.summary.meets_limit && inputs.plant !== kineticPlant && (
+                <ShareNeeded stages={result.stages} limit={inputs.limit} />
               )}
             </StatusCard>
           )}

@@ -246,8 +246,24 @@ def required_treatment(req: SimulateRequest):
     try:
         # Start from the stage 3 the user is looking at (custom share or kinetic tau).
         eta3_now = m.effective_removal(p, req.kinetic)[m.BIO]
-        out = m.required_treatment(p, p.influent_bod, ks, tau_std_hours=tau["baseline"],
-                                   tau_range_hours=(tau["min"], tau["max"]), eta3_current=eta3_now)
+        rng = (tau["min"], tau["max"])
+        if req.kinetic:
+            # Stage 3 runs at the retention time on the slider, with Baliwag's k.
+            out = m.required_treatment(p, p.influent_bod, ks, tau_std_hours=tau["baseline"],
+                                       tau_range_hours=rng, eta3_current=eta3_now)
+            out["k_from"] = "baliwag"
+        elif 0 < eta3_now < 1:
+            # Kinetics off: the tank stays at the 24 h standard and the share on the
+            # slider is how well it works in that time, so k is set from that share.
+            ks_run = {rc: m.calibrate_k(eta3_now, tau["baseline"] / 24.0, rc) for rc in ks}
+            out = m.required_treatment(p, p.influent_bod, ks_run, tau_std_hours=tau["baseline"],
+                                       tau_range_hours=rng)
+            out["k_from"] = "share"
+        else:
+            # A stage 3 that removes nothing has no rate, so no time can be given.
+            out = m.required_treatment(p, p.influent_bod, ks, tau_std_hours=tau["baseline"],
+                                       tau_range_hours=rng, eta3_current=eta3_now)
+            out["k_from"] = "none"
     except ValueError as e:
         raise HTTPException(422, str(e))
     if not math.isfinite(out["c0_max_at_std_mg_l"]):

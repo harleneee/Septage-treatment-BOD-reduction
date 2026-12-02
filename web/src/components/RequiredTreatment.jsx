@@ -28,36 +28,38 @@ export default function RequiredTreatment({ data, stages, inputs }) {
   const strong = (x) => <strong className="font-semibold text-mist">{f1(x)} h</strong>
   const range = r.range === 'above range' && <>, above the typical {lo}–{hi} h range</>
 
-  // The starting point is the stage 3 of the run on screen, so the advice always
-  // matches the Fail above it.
+  // Kinetics off: the tank stays at the 24 h standard and the stage-3 share is how
+  // well it works in that time (k is set from it). Kinetics on: the time on the slider.
+  const own = data.k_from === 'share' && Math.abs(data.eta3_current - BALIWAG_ETA3) > 1e-6
+  const noRate = data.k_from === 'none'
+  const pct = (x) => <strong className="font-semibold text-mist">{(x * 100).toFixed(1)}%</strong>
+
   let line
   if (!data.needs_biological) {
     line = <>The other stages alone bring this septage under the limit.</>
-  } else if (atStd) {
-    line = <>To pass, stage 3 needs {strong(r.tau_required_hours)} instead of {std} h <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>{range}.</>
+  } else if (noRate) {
+    line = <>Stage 3 removes nothing, so more time in the tank cannot help. To pass, it must remove at least {pct(data.eta3_required)}.</>
   } else {
-    line = (
-      <>Your stage 3 works like a {strong(cur)} tank. To pass it needs {strong(r.tau_required_hours)} <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>{range}.{' '}
-        {r.tau_required_hours <= std
-          ? <>Back at the {std} h design time it would pass.</>
-          : <>That is {f1(r.extra_vs_std_hours)} h more than the {std} h design time.</>}</>
-    )
+    line = <>{own && <>With stage 3 removing {pct(data.eta3_current)} in {std} h, </>}{own ? 'it' : 'To pass, stage 3'} needs {strong(r.tau_required_hours)} in the tank{own ? ' to pass' : ''} instead of {strong(cur)} <span className="tabular-nums">(+{f1(r.extra_hours)} h)</span>{range}.</>
   }
+  const note = own
+    ? <>Model estimate for a {TANK[reactor]}, with k set so that {std} h gives your {(data.eta3_current * 100).toFixed(1)}%.</>
+    : <>Model estimate for a {TANK[reactor]}, using k calibrated on Baliwag.</>
 
   return (
     <div className="mt-1 flex flex-col gap-2 border-t border-white/10 pt-3">
       <p className="text-[12.5px] leading-relaxed text-haze">{line}</p>
-      <p className="text-[11.5px] text-faint">Model estimate for a {TANK[reactor]}, using k calibrated on Baliwag.</p>
-      <button type="button" onClick={() => setOpen(true)}
+      {!noRate && data.needs_biological && <p className="text-[11.5px] text-faint">{note}</p>}
+      {!noRate && <button type="button" onClick={() => setOpen(true)}
         className="self-start text-[12.5px] text-mist underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white/80">
         How is this computed?
-      </button>
-      {open && <Explainer data={data} stages={stages} reactor={reactor} kinetic={inputs.kinetic} flow={inputs.flow} onClose={() => setOpen(false)} />}
+      </button>}
+      {open && <Explainer data={data} stages={stages} reactor={reactor} kinetic={inputs.kinetic} own={own} flow={inputs.flow} onClose={() => setOpen(false)} />}
     </div>
   )
 }
 
-function Explainer({ data, stages, reactor, kinetic, flow, onClose }) {
+function Explainer({ data, stages, reactor, kinetic, own, flow, onClose }) {
   const closeRef = useRef(null)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -133,7 +135,7 @@ function Explainer({ data, stages, reactor, kinetic, flow, onClose }) {
                     {row.unit && <span className="ml-2 text-[12px] font-normal text-faint">({row.unit})</span>}
                   </span>
                 </div>
-                <EtaLine row={row} reactor={reactor} k={k} std={std} cur={cur} atStd={atStd} kinetic={kinetic} />
+                <EtaLine row={row} reactor={reactor} k={k} std={std} cur={cur} atStd={atStd} kinetic={kinetic} own={own} />
                 <Eq>
                   <V v="C" s={row.i + 1} /> = <V v="C" s={row.i} /> (1 − <V v="η" s={row.i + 1} />) = {f1(row.cin)} × (1 − {sh(row.eta)}) = <strong className="whitespace-nowrap">{f1(row.out)} mg/L</strong>
                 </Eq>
@@ -244,7 +246,8 @@ function Result({ tone, children }) {
 
 // Where each stage's share comes from.
 const BALIWAG_ETA2 = 1 - 121 / 700
-function EtaLine({ row, reactor, k, std, cur, atStd, kinetic }) {
+const BALIWAG_ETA3 = 1 - 7.7 / 121
+function EtaLine({ row, reactor, k, std, cur, atStd, kinetic, own }) {
   const n = row.i + 1
   if (row.i === BIO) {
     const d = cur / 24
@@ -266,8 +269,10 @@ function EtaLine({ row, reactor, k, std, cur, atStd, kinetic }) {
           <Eq><V v="η" s="3" /> = <i>kτ</i> / (1 + <i>kτ</i>) = ({k.toFixed(3)} × {days}) / (1 + {k.toFixed(3)} × {days}) = {sh(row.eta)} ({pc(row.eta)})</Eq>
         )}
         <Sub>
-          <V v="k" /> = {k.toFixed(3)} per day is set so that {std} h reproduces Baliwag's measured biological removal
-          (121 → 7.7 mg/L, 93.6 %).
+          {own
+            ? <><V v="k" /> = {k.toFixed(3)} per day is set so that the {std} h tank gives the share you set ({pc(row.eta)}).</>
+            : <><V v="k" /> = {k.toFixed(3)} per day is set so that {std} h reproduces Baliwag's measured biological removal
+              (121 → 7.7 mg/L, 93.6 %).</>}
         </Sub>
       </>
     )

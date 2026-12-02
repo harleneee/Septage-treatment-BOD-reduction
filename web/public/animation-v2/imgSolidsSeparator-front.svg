@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" overflow="visible" style="display: block;" width="172" height="208.6" viewBox="0 0 172 208.6" fill="none">
+<g id="solids-separator">
+<path id="Vector_8" d="M2 24C2 51 170 51 170 24V112L99 189C89.6667 195 80.3333 195 71 189L2 112V24Z" fill="url(#paint3_linear_0_167)" stroke-width="1.2" stroke="#7DA8B1" />
+<path id="Vector_9" d="M14 38V107L72 173" stroke-width="3" stroke="#C3E5DF" stroke-opacity="0.45" />
+<path id="Vector_10" d="M155 45V105L107 159" stroke-width="6" stroke="#C3E5DF" stroke-opacity="0.12" />
+<path id="Vector_11" d="M86 46C132.392 46 170 36.1503 170 24C170 11.8497 132.392 2 86 2C39.6081 2 2 11.8497 2 24C2 36.1503 39.6081 46 86 46Z" fill="#527E85" fill-opacity="0.2" stroke-width="4" stroke="#A6C8C9" />
+<path id="Vector_12" d="M4 24C4 36 41 46 86 46C131 46 168 36 168 24" stroke-width="1.2" stroke="#E0EEEA" stroke-opacity="0.7" />
+<path id="Vector_13" d="M76 191H96V208H76V191Z" fill="url(#paint4_linear_0_167)" stroke-width="1.2" stroke="#88AEB4" />
+<path id="Vector_14" d="M69 204H103" stroke-width="3" stroke="#91B5BB" />
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_167" x1="2" y1="3" x2="172.226" y2="40.5301" gradientUnits="userSpaceOnUse">
+<stop stop-color="#68BACC" stop-opacity="0.36" />
+<stop offset="0.22" stop-color="#C5EFF1" stop-opacity="0.08" />
+<stop offset="0.7" stop-color="#2C7187" stop-opacity="0.12" />
+<stop offset="1" stop-color="#A0E4EE" stop-opacity="0.48" />
+</linearGradient>
+<linearGradient id="paint1_linear_0_167" x1="9" y1="42.5" x2="119.743" y2="193.157" gradientUnits="userSpaceOnUse">
+<stop stop-color="#92976A" stop-opacity="0.9" />
+<stop offset="0.55" stop-color="#5A705C" stop-opacity="0.9" />
+<stop offset="1" stop-color="#304C46" />
+</linearGradient>
+<linearGradient id="paint2_linear_0_167" x1="37" y1="126.667" x2="37" y2="184.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#434C35" />
+<stop offset="1" stop-color="#172D2B" />
+</linearGradient>
+<linearGradient id="paint3_linear_0_167" x1="2" y1="24" x2="170.174" y2="65.6715" gradientUnits="userSpaceOnUse">
+<stop stop-color="#68BACC" stop-opacity="0.36" />
+<stop offset="0.22" stop-color="#C5EFF1" stop-opacity="0.08" />
+<stop offset="0.7" stop-color="#2C7187" stop-opacity="0.12" />
+<stop offset="1" stop-color="#A0E4EE" stop-opacity="0.48" />
+</linearGradient>
+<linearGradient id="paint4_linear_0_167" x1="76" y1="191" x2="76" y2="208" gradientUnits="userSpaceOnUse">
+<stop stop-color="#698E99" />
+<stop offset="0.35" stop-color="#284F61" />
+<stop offset="1" stop-color="#102F40" />
+</linearGradient>
+</defs>
+</svg>

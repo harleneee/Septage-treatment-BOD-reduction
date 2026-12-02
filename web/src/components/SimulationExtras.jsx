@@ -49,6 +49,7 @@ export function HowCalculated({ result, inputs }) {
             {r.unit}: {fmt(r.bod_in_mg_l)} × (1 − {r.removal_fraction.toFixed(4)}) = <span className="text-mist">{fmt(r.bod_out_mg_l)} mg/L</span>
           </p>
         ))}
+        <OverallAndLoad summary={result.summary} c0={rows.length ? result.stages[0].bod_in_mg_l : inputs.c0} flow={inputs.flow} />
         {inputs.kinetic && (
           <p>
             Biological removal uses the {inputs.reactor.toUpperCase()} kinetic option: {inputs.reactor === 'cstr' ? 'η = kτ / (1 + kτ)' : 'η = 1 − exp(−kτ)'}.
@@ -57,5 +58,28 @@ export function HowCalculated({ result, inputs }) {
         )}
       </div>
     </details>
+  )
+}
+
+// The other two result cards: overall removal and BOD load. Same unit switch as
+// the BOD load card (g/day when the flow is under 1 m3/day). 1 mg/L = 1 g/m3, so
+// BOD (mg/L) x flow (m3/day) is grams per day; divided by 1,000 it is kg per day.
+function OverallAndLoad({ summary, c0, flow }) {
+  const out = summary.effluent_bod_mg_l
+  const kg = flow >= 1
+  const unit = kg ? 'kg/day' : 'g/day'
+  const conv = kg ? ' ÷ 1,000' : ''
+  const lin = summary.influent_load_kg_day * (kg ? 1 : 1000)
+  const lout = summary.effluent_load_kg_day * (kg ? 1 : 1000)
+  return (
+    <>
+      <p className="mt-2 tabular-nums">
+        Overall removal = (BOD in − BOD out) ÷ BOD in = ({fmt(c0)} − {fmt(out)}) ÷ {fmt(c0)} = <span className="text-mist">{fmt(summary.overall_removal_pct)}%</span>
+      </p>
+      <p className="tabular-nums">
+        BOD load = BOD × flow{conv}. In: {fmt(c0)} × {fmt(flow)}{conv} = <span className="text-mist">{fmt(lin)} {unit}</span>.
+        Out: {fmt(out)} × {fmt(flow)}{conv} = <span className="text-mist">{fmt(lout)} {unit}</span>
+      </p>
+    </>
   )
 }

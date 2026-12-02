@@ -11,7 +11,7 @@ export default function InputsPanel({ config, preset, inputs, setInputs, result,
   const effective = result?.effective_removal
 
   const stageSub = (i, isBioKinetic) => {
-    if (isBioKinetic) return 'Set by first-order kinetics'
+    if (isBioKinetic) return 'Set by the retention time below'
     if (inputs.custom) return null  // manual values: no plant-specific labels
     return preset.present[i] ? preset.unit_names[i] : 'Not present in this plant'
   }
