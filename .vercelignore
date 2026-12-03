@@ -1,0 +1,15 @@
+# Vercel deploys the React site (web/) and the FastAPI backend (api/main.py).
+# The Streamlit app and its full requirements (streamlit, pytest) are not deployed,
+# so the backend function installs only api/requirements.txt.
+app.py
+requirements.txt
+run_report.py
+start-new-version.command
+.streamlit/
+output/
+tests/
+docs/
+.pytest_cache/
+**/__pycache__/
+web/node_modules/
+web/dist/

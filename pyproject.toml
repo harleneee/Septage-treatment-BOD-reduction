@@ -1,0 +1,12 @@
+# Used by the Vercel deployment (FastAPI backend in api/main.py).
+# Local development still uses requirements.txt and api/requirements.txt.
+[project]
+name = "septiclear"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.110",
+    "numpy",
+    "pandas",
+    "matplotlib",
+]
