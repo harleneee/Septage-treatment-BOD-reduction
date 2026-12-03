@@ -50,6 +50,7 @@ export function HowCalculated({ result, inputs }) {
           </p>
         ))}
         <OverallAndLoad summary={result.summary} c0={rows.length ? result.stages[0].bod_in_mg_l : inputs.c0} flow={inputs.flow} />
+        <Threshold stages={result.stages} limit={result.summary.limit_mg_l} />
         {inputs.kinetic && (
           <p>
             Biological removal uses the {inputs.reactor.toUpperCase()} kinetic option: {inputs.reactor === 'cstr' ? 'η = kτ / (1 + kτ)' : 'η = 1 − exp(−kτ)'}.
@@ -81,5 +82,38 @@ function OverallAndLoad({ summary, c0, flow }) {
         Out: {fmt(out)} × {fmt(flow)}{conv} = <span className="text-mist">{fmt(lout)} {unit}</span>
       </p>
     </>
+  )
+}
+
+// What-if: the strongest raw septage that still meets the limit, with every stage
+// kept as it is in this run (paper Eq. 14). Each stage leaves the same share at any
+// strength, so the treated water is raw BOD x (share left after all stages).
+function Threshold({ stages, limit }) {
+  const c0 = stages[0].bod_in_mg_l
+  const left = stages.reduce((a, st) => a * (1 - st.removal_fraction), 1)
+  if (!(left > 0)) {
+    return (
+      <div className="mt-3 border-t border-white/10 pt-3">
+        <p className="text-mist">What if the septage were stronger?</p>
+        <p>A stage removes all of the BOD, so septage of any strength would pass.</p>
+      </div>
+    )
+  }
+  const max = limit / left
+  const now = Number.isInteger(c0) ? fmt(c0, 0) : fmt(c0, 1)
+  const ratio = max / c0
+  return (
+    <div className="mt-3 border-t border-white/10 pt-3">
+      <p className="text-mist">What if the septage were stronger?</p>
+      <p className="tabular-nums">
+        Strongest raw septage that still passes = limit ÷ share left after all stages
+        = {fmt(limit, 0)} ÷ {left.toFixed(4)} = <span className="text-mist">{fmt(max, 0)} mg/L</span>
+      </p>
+      <p className="tabular-nums">
+        {max >= c0
+          ? <>Now {now} mg/L, so septage up to about {ratio.toFixed(1)} times stronger would still pass.</>
+          : <>Now {now} mg/L, which is already above this, so it fails.</>}
+      </p>
+    </div>
   )
 }
